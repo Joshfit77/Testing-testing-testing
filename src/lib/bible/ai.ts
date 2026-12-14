@@ -10,12 +10,21 @@ import { formatReference, parseReference, type ScriptureRef } from "./reference"
 
 const escapeName = (n: string) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
 
+/**
+ * A lookahead for the first characters of `names`, each in both cases: true wherever one of the names can start, with or
+ * without the `i` flag, so it changes no match. With regular expressions compiled unoptimised (tests/support/timing.ts),
+ * V8 tries every name of a long list at every position of the text before it fails; this test fails at once where no
+ * name can start (40,000 spaces: 34 ms for the book names, 0.2 ms with it).
+ */
+export const firstCharGuard = (names: readonly string[]): string =>
+  `(?=[${[...new Set(names.flatMap((n) => [n[0]!, n[0]!.toLowerCase(), n[0]!.toUpperCase()]))].sort().join("").replace(/[\\\]^-]/g, "\\$&")}])`;
+
 /** Book names and common abbreviations, longest first, for spotting references in free text. */
-const NAMES = [...new Set(BIBLE_BOOKS.flatMap((b) => [b.name, ...b.abbreviations, b.id === "PSA" ? "Psalm" : b.name]))]
+const BOOK_WORDS = [...new Set(BIBLE_BOOKS.flatMap((b) => [b.name, ...b.abbreviations, b.id === "PSA" ? "Psalm" : b.name]))]
   .filter((n) => n.length >= 2)
-  .sort((a, b) => b.length - a.length)
-  .map(escapeName);
-const REF_PATTERN = new RegExp(`\\b(?:${NAMES.join("|")})\\.?\\s+\\d{1,3}(?:\\s*[:.]\\s*\\d{1,3})?(?:\\s*[-–—]\\s*\\d{1,3}(?:\\s*[:.]\\s*\\d{1,3})?)?`, "gi");
+  .sort((a, b) => b.length - a.length);
+const NAMES = BOOK_WORDS.map(escapeName);
+const REF_PATTERN = new RegExp(`\\b${firstCharGuard(BOOK_WORDS)}(?:${NAMES.join("|")})\\.?\\s+\\d{1,3}(?:\\s*[:.]\\s*\\d{1,3})?(?:\\s*[-–—]\\s*\\d{1,3}(?:\\s*[:.]\\s*\\d{1,3})?)?`, "gi");
 
 /**
  * Two-letter abbreviations that are also ordinary words or other abbreviations ("is", "am", "ex", "re", "co", "pp"):

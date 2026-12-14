@@ -21,7 +21,7 @@
  */
 import { memberCodes, redactCodesDeep } from "@/lib/ai/member-codes";
 import { z } from "zod";
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences, firstCharGuard } from "@/lib/bible/ai";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { strongBase } from "@/lib/bible/original-languages";
@@ -1442,8 +1442,16 @@ function exists(deps: ValidationDeps, ref: ScriptureRef): boolean {
   return deps.passageText({ bookId: ref.bookId, chapter: ref.chapterEnd ?? ref.chapter, verseStart: ref.verseEnd }) !== null;
 }
 
+/**
+ * This pattern and the others here that are read over a whole sentence or answer (SCRIPTURE_CUE, BOOK_SAYS, NEGATION_AFTER,
+ * FRAMING, SUGGESTED_WORDS, BIBLICAL_PERSON, SPEAKER_SUBJECT, TITLE_BEFORE) open their list of alternatives with a
+ * lookahead for the characters those alternatives can start with ("(?=[a-z])"; firstCharGuard in src/lib/bible/ai.ts).
+ * It changes no match. With regular expressions compiled unoptimised (tests/support/timing.ts), V8 tried every
+ * alternative at every position, even inside a run of spaces; the lookahead fails there at once (40,000 spaces: 8.6 ms
+ * for this pattern, 0.2 ms with it).
+ */
 const ATTRIBUTION =
-  /\b(says?|said|teach(es|ing)?|taught|writes?|wrote|argues?|argued|believes?|believed|holds?|held|explains?|explained|preach(es|ed)?|states?|stated|notes?|noted|insists?|insisted|claims?|claimed|maintains?|maintained|suggests?|suggested|emphasi[sz]es?|emphasi[sz]ed|warns?|warned|observes?|observed|points? out|calls?|called|describes?|described|according to|in (his|her) (sermon|book|article|teaching|view)|views?|position|perspective|interpretation|sermon|book)\b/i;
+  /\b(?=[a-z])(says?|said|teach(es|ing)?|taught|writes?|wrote|argues?|argued|believes?|believed|holds?|held|explains?|explained|preach(es|ed)?|states?|stated|notes?|noted|insists?|insisted|claims?|claimed|maintains?|maintained|suggests?|suggested|emphasi[sz]es?|emphasi[sz]ed|warns?|warned|observes?|observed|points? out|calls?|called|describes?|described|according to|in (his|her) (sermon|book|article|teaching|view)|views?|position|perspective|interpretation|sermon|book)\b/i;
 
 /** Approved teachers: full names always; surnames only with a capital letter (and never a surname that is an ordinary word, such as "Comfort"). */
 const TEACHER_FORMS = APPROVED_TEACHERS.map((t) => {
@@ -1524,7 +1532,10 @@ const SAYS_QUOTE = /\b(?:said|says|wrote|writes|preached|stated|declared|put it|
 const CREDITED_QUOTE = /(?:['’]s|\b(?:his|her|their))\s+(?:own\s+)?(?:[\w-]+\s+)?(?:phrase|line|saying|sayings|words|motto|slogan|maxim|quote|quotation|quip|catchphrase|mantra|refrain|dictum)\s*[,:—–-]?\s*["']/gi;
 
 /** Bible book names (and "Psalm"), longest first, for spotting Scripture as the speaker of a quotation. */
-const BOOK_NAMES = [...new Set(BIBLE_BOOKS.flatMap((b) => (b.id === "PSA" ? [b.name, "Psalm"] : [b.name])))].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
+const BOOK_WORDS = [...new Set(BIBLE_BOOKS.flatMap((b) => (b.id === "PSA" ? [b.name, "Psalm"] : [b.name])))].sort((a, b) => b.length - a.length);
+const BOOK_NAMES = BOOK_WORDS.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
+/** True where a book's name can start (firstCharGuard; see ATTRIBUTION), ahead of the list in BOOK_SAYS. */
+const BOOK_FIRST = firstCharGuard(BOOK_WORDS);
 /** Biblical speakers, and the pronouns that may stand for one. */
 const SPEAKER = String.raw`(?:Jesus|Christ|God|the\s+Lord|Lord|LORD|the\s+(?:Holy\s+)?Spirit|Paul|Peter|John|James|Jude|Moses|David|Solomon|Isaiah|Jeremiah|Ezekiel|Daniel|Hosea|Joel|Amos|Micah|Habakkuk|Zechariah|Malachi|Matthew|Mark|Luke|Abraham|Joshua|Samuel|Elijah|Elisha|Job|Mary|Martha|Thomas|Nicodemus|Pilate|Gabriel|the\s+angel|an\s+angel|the\s+apostle|the\s+prophet|the\s+psalmist|the\s+Preacher|the\s+writer|the\s+author|the\s+narrator|he|she|they)`;
 const SAYING = String.raw`(?:says?|said|declares?|declared|writes?|wrote|written|tells?|told|teach(?:es)?|taught|promises?|promised|commands?|commanded|warns?|warned|answers?|answered|repl(?:y|ies|ied)|asks?|asked|prays?|prayed|cr(?:y|ies|ied)|calls?|called|reminds?|reminded|insists?|insisted|explains?|explained|records?|recorded|quotes?|quoted|sings?|sang|exhorts?|urges?|urged|instructs?|assures?|proclaims?|proclaimed|announces?|announced|speaks?|spoke|responds?|responded|puts?\s+it)`;
@@ -2618,10 +2629,10 @@ function readsAsPassage(inner: string, refs: string[], c: ProseContext): boolean
 }
 
 /** Scripture words that mark quoted words as offered as Scripture; Bible books and speakers with a verb of saying. */
-const SCRIPTURE_CUE = /\b(?:scriptures?|bible|biblical(?:ly)?|word of god|god['’]s word|verses?|passages?|it is written|as (?:it is )?written|the text|the law|the prophets|the gospels?|the epistles?|the apostles)\b/gi;
+const SCRIPTURE_CUE = /\b(?=[a-z])(?:scriptures?|bible|biblical(?:ly)?|word of god|god['’]s word|verses?|passages?|it is written|as (?:it is )?written|the text|the law|the prophets|the gospels?|the epistles?|the apostles)\b/gi;
 /** Phase 5 review of 9f745a0b, WR-3: "the words of Jesus" offers them as His, with or without "in" before it. */
 const SPEAKER_SAYS = new RegExp(String.raw`\b${SPEAKER}\s+(?:\S+\s+){0,2}?${SAYING}\b|\b(?:according\s+to|(?:in\s+)?the\s+words\s+of)\s+${SPEAKER}\b|\b${SPEAKER}['’]s?\s+(?:own\s+)?(?:words|command|commandment|promise|prayer|question|answer|teaching|reply|warning)\b`, "gi");
-const BOOK_SAYS = new RegExp(String.raw`\b(?:${BOOK_NAMES.join("|")})(?:\s+\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?)?\s+(?:\S+\s+)?${SAYING}\b`, "gi");
+const BOOK_SAYS = new RegExp(String.raw`\b${BOOK_FIRST}(?:${BOOK_NAMES.join("|")})(?:\s+\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?)?\s+(?:\S+\s+)?${SAYING}\b`, "gi");
 const SAYS_AFTER = new RegExp(String.raw`^[,.!?]?\s*(?:${SAYING}\s+${SPEAKER}|${SPEAKER}\s+${SAYING})\b`, "i");
 /** A reference-shaped subject with a verb of saying, even a book that doesn't exist ("As Hezekiah 3:5 says"). */
 const REFERENCE_SAYS = new RegExp(String.raw`\b(?:[1-3]\s?)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)*\.?\s\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?(?:\s\[reference not found in the BSB\])?\s+(?:\S+\s+)?${SAYING}\b`, "g");
@@ -2734,7 +2745,7 @@ const NO_VERB = String.raw`(?:exists|appears|is\s+found|can\s+be\s+found)`;
 const CUE_NO_SAYS_BEFORE = new RegExp(String.raw`^\s+(?:(?:verses?|passages?|text|book|writer|author|prophet|apostle)\s+)?${NO_ADVERB}(?:(?:in|of)\s+(?:the\s+)?(?:bible|scriptures?|old\s+testament|new\s+testament)\s+)?${NO_ADVERB}(?:as|(?:(?:that|which)\s+)?(?:${SAYING_OR_CONTAINING}|saying|teaching|promising|stating|telling|containing|${NO_VERB}))(?:\s*that)?\s*(?:[,:—–-]\s*)?$`, "i");
 const CUE_NO_SAYS_AFTER = new RegExp(String.raw`^\s*(?:[.!?;,)]|$)|^\s+(?:(?:verses?|passages?|text|book)\s+)?${NO_ADVERB}(?:(?:that|which)\s+)?(?:${SAYING_OR_CONTAINING}\s+(?:that|this|so|it|these\s+words|those\s+words)|${NO_VERB})\s*(?:[.!?;,)]|$)`, "i");
 const NEGATION_AFTER = new RegExp(
-  String.raw`^\s*(?:\S+\s+)?(?:(?:never|nowhere|doesn['’]t|does\s+not|didn['’]t|did\s+not|won['’]t|will\s+not|cannot|can['’]t)\s+(?:(?:actually|really|once|anywhere|even|explicitly|directly|specifically|literally)\s+)?${SAYING_OR_CONTAINING}\b|(?:isn['’]t|is\s+not|wasn['’]t|was\s+not)\s+(?:(?:actually|really|even|literally)\s+)?(?:saying|teaching|promising|telling|claiming|stating|quoting)\b|(?:makes|made|offers|gives|has|contains)\s+no\s+(?:such\s+)?(?:promise|claim|statement|mention|guarantee|verse|teaching)\b|in\s+vain\b)`,
+  String.raw`^\s*(?:\S+\s+)?(?=[a-z])(?:(?:never|nowhere|doesn['’]t|does\s+not|didn['’]t|did\s+not|won['’]t|will\s+not|cannot|can['’]t)\s+(?:(?:actually|really|once|anywhere|even|explicitly|directly|specifically|literally)\s+)?${SAYING_OR_CONTAINING}\b|(?:isn['’]t|is\s+not|wasn['’]t|was\s+not)\s+(?:(?:actually|really|even|literally)\s+)?(?:saying|teaching|promising|telling|claiming|stating|quoting)\b|(?:makes|made|offers|gives|has|contains)\s+no\s+(?:such\s+)?(?:promise|claim|statement|mention|guarantee|verse|teaching)\b|in\s+vain\b)`,
   "i",
 );
 /**
@@ -2763,7 +2774,7 @@ const MISQUOTE =
   /\bmisquot\w*|\bmisremember\w*|\bmisattribut\w*|\b(?:wrongly|falsely|mistakenly)\s+(?:attributed|quoted|cited|thought)\b|\b(?:often|commonly|widely|popularly)\s+(?:(?:attributed|credited)\s+to|thought\s+to\s+be\s+(?:in|from))\s+(?:the\s+)?(?:bible|scriptures?)\b/i;
 /** Words named as a saying, slogan or idea. */
 const FRAMING =
-  /\b(?:(?:the|a|an|this|that|these|those|popular|common|familiar|old|well-known|modern|cultural|famous)\s+(?:[\w-]+\s+)?(?:saying|sayings|phrase|phrases|slogan|slogans|expression|expressions|motto|proverb|cliché|cliche|idiom|maxim|catchphrase|mantra|platitude|adage|refrain)|(?:people|some|many|others|someone|somebody|christians|believers|skeptics|sceptics|critics|friends|folks|churches|preachers|pastors|the culture|the world|we)\s+(?:(?:often|sometimes|commonly|still|also|will|may|might|even|like to|love to)\s+)?(?:say|says|said|claim|claims|quote|quotes|repeat|repeats|insist|insists|think|thinks|tell|tells|ask|asks|wonder|wonders|joke|jokes|use|uses)|you(?:['’]ll| will| may| might| often| probably)?(?: have)? (?:heard|hear)|(?:often|commonly|sometimes|widely|popularly) (?:said|heard)|as (?:the saying goes|they say|people say)|so-called)\b/i;
+  /\b(?=[a-z])(?:(?:the|a|an|this|that|these|those|popular|common|familiar|old|well-known|modern|cultural|famous)\s+(?:[\w-]+\s+)?(?:saying|sayings|phrase|phrases|slogan|slogans|expression|expressions|motto|proverb|cliché|cliche|idiom|maxim|catchphrase|mantra|platitude|adage|refrain)|(?:people|some|many|others|someone|somebody|christians|believers|skeptics|sceptics|critics|friends|folks|churches|preachers|pastors|the culture|the world|we)\s+(?:(?:often|sometimes|commonly|still|also|will|may|might|even|like to|love to)\s+)?(?:say|says|said|claim|claims|quote|quotes|repeat|repeats|insist|insists|think|thinks|tell|tells|ask|asks|wonder|wonders|joke|jokes|use|uses)|you(?:['’]ll| will| may| might| often| probably)?(?: have)? (?:heard|hear)|(?:often|commonly|sometimes|widely|popularly) (?:said|heard)|as (?:the saying goes|they say|people say)|so-called)\b/i;
 /**
  * Phase 5, 9 December 2026 (B2), for checkQuotations' plainly non-Scripture forms, each read on the words before the
  * quotation in its sentence (quoted words blanked):
@@ -2793,7 +2804,12 @@ const SUGGESTED_WORDS = new RegExp(
     String.raw`\b(?:something|words|questions?)\s+like\b|\b(?:questions?|prompts?)\s+such\s+as\b|\b(?:a|your|the\s+following)\s+(?:[\w-]+\s+)?prayers?\s+(?:like|such\s+as)\b`,
     String.raw`\b(?:a|your|the\s+following|here\s+is\s+a|here['’]s\s+a)\s+(?:[\w-]+\s+){0,2}prayer(?:\s+(?:could|might|can|may)\s+be)?\s*(?:[:,—–-]\s*)?$`,
     String.raw`(?:^|[.!?;:,—–(]\s*|\b(?:and|then|or|so|now|simply|just|also|first|today|tonight)\s+)(?:pray(?:ing)?|ask\s+(?:god|the\s+lord|him|jesus)|tell\s+(?:god|the\s+lord|him|jesus)|say\s+to\s+(?:god|the\s+lord|him|jesus)|asking\s+(?:god|him)|reflect\s+on|journal(?:ing)?(?:\s+on)?)\b`,
-  ].join("|"),
+  ]
+    .join("|")
+    // Each alternative's first character is a letter, or one of these marks (the last one's; at the start of the text,
+    // a letter): the lookahead changes no match and fails at once anywhere else (see ATTRIBUTION).
+    .replace(/^/, "(?=[a-z.!?;:,—–(])(?:")
+    .concat(")"),
   "gi",
 );
 /** Words about the member's own words. */
@@ -3016,7 +3032,7 @@ const OFFERED_TO_MEMBER = new RegExp(
   "gu",
 );
 /** A person of Scripture other than God (who is the one a member's prayer is said to), or a reference. */
-const BIBLICAL_PERSON = new RegExp(String.raw`\b(?!(?:God|Lord|LORD|Spirit|Jesus|Christ|${DIVINE_TITLES})\b)${BIBLICAL_NAMES}\b|\b(?:[Pp]salmists?|[Aa]postles?|[Pp]rophet(?:s|ess)?|[Dd]isciples?|[Pp]harisees?|tax\s+collector|[Cc]enturion|Israel(?:ites)?)\b|\d:\d`);
+const BIBLICAL_PERSON = new RegExp(String.raw`(?=[A-Za-z\d])(?:\b(?!(?:God|Lord|LORD|Spirit|Jesus|Christ|${DIVINE_TITLES})\b)${BIBLICAL_NAMES}\b|\b(?:[Pp]salmists?|[Aa]postles?|[Pp]rophet(?:s|ess)?|[Dd]isciples?|[Pp]harisees?|tax\s+collector|[Cc]enturion|Israel(?:ites)?)\b|\d:\d)`);
 const SAID_BY_SOMEONE = /\b(?:prayed|prays|said|says|asked|asks|wrote|writes|cried|cries|sang|sings|spoke|speaks|declared|declares|taught|teaches|recorded|records)\b/gi;
 
 /**
@@ -3040,7 +3056,7 @@ const SCRIPTURE_WHO = String.raw`(?:${BIBLICAL_NAMES}|(?:[Tt]he\s+)?(?:Holy\s+)?
  * Himself invites us to pray"). Round four, H-4: after another verb too ("Jesus rose and spoke:", SPEAKER_SUBJECT).
  */
 const GIVING = String.raw`(?:${SAYING}|gives?|gave|shows?|showed|models?|modell?ed|left|leaves|offers?|offered|invites?|invited|puts?|breathed|whispered|shouted|exclaimed|adds?|added|uttered|continues?|continued|goes\s+on|went\s+on)`;
-const SPEAKER_SUBJECT = new RegExp(String.raw`(?<![\p{L}'’])${SCRIPTURE_WHO}(?:\s+(?:[Hh]imself|[Hh]erself|[Tt]hemselves|also|once|again|then|later|first|even|too|clearly|directly|personally|plainly|simply|famously|lovingly|gently|tenderly|repeatedly))*(?:\s+[a-z]+(?:\s+[a-z]+)?\s+and)?\s+${GIVING}\b`, "u");
+const SPEAKER_SUBJECT = new RegExp(String.raw`(?=[\p{L}\d])(?<![\p{L}'’])${SCRIPTURE_WHO}(?:\s+(?:[Hh]imself|[Hh]erself|[Tt]hemselves|also|once|again|then|later|first|even|too|clearly|directly|personally|plainly|simply|famously|lovingly|gently|tenderly|repeatedly))*(?:\s+[a-z]+(?:\s+[a-z]+)?\s+and)?\s+${GIVING}\b`, "u");
 const SCRIPTURE_WHO_ANYWHERE = new RegExp(String.raw`(?<![\p{L}'’])${SCRIPTURE_WHO}(?![\p{L}])`, "u");
 const SPEAKER_SUBJECT_ALL = new RegExp(SPEAKER_SUBJECT.source, "gu");
 /**
@@ -4503,7 +4519,7 @@ const OTHER_VERSIONS = /\b(?:other|older|modern|earlier|traditional|many|most|so
  * ("Moses sang the song '…'", "The angels' song '…'", "Paul quotes an early hymn '…' in Philippians 2:6", or "The early
  * hymn '…' appears in Philippians 2:6") is checked as any quotation.
  */
-const TITLE_BEFORE = /\b(?:the|a|an|this|that|his|her|their|its|our|[a-z][\w-]*['’]s)\s+(?:[\w’'-]+\s+){0,2}?(?:hymn|song|chorus|carol|anthem|spiritual|book|novel|poem|album|film|movie|devotional)(?:\s+(?:titled|called|entitled|named))?(?:\s*[,:—–-])?\s*$/i;
+const TITLE_BEFORE = /\b(?=[a-z])(?:the|a|an|this|that|his|her|their|its|our|[a-z][\w-]*['’]s)\s+(?:[\w’'-]+\s+){0,2}?(?:hymn|song|chorus|carol|anthem|spiritual|book|novel|poem|album|film|movie|devotional)(?:\s+(?:titled|called|entitled|named))?(?:\s*[,:—–-])?\s*$/i;
 const SCRIPTURAL_LEAD = new RegExp(String.raw`\b${BIBLICAL_NAMES}\b|\b(?:[Pp]salmists?|[Aa]postles?|[Pp]rophet(?:s|ess)?|[Aa]ngels?|[Aa]rchangel|Israel(?:ites)?|Levites|[Dd]isciples|[Ss]ervant|[Ss]eraphim|[Cc]herubim|[Hh]eavenly\s+host|[Ss]criptures?|Bible|[Bb]iblical)\b|\d:\d`);
 const DRAWN_FROM = /\b(?:draws?\s+on|drew\s+on|drawn\s+from|takes?\s+(?:its|their)\s+words\s+from|took\s+(?:its|their)\s+words\s+from|(?:is|was|are|were)\s+based\s+on|echo(?:es|ed)?|borrows?\s+from|borrowed\s+from|(?:is|was)\s+inspired\s+by|paraphras(?:es|ed))\b/i;
 
