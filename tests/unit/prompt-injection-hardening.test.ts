@@ -288,7 +288,9 @@ describe("I3: the cached prompt prefix is byte-identical", () => {
     expect(sha256(CHRISTIAN_IDENTITY_INSTRUCTIONS)).toBe("f75879cdf9f5b578762a31c1d975abef9f25f20bbe0b1c5b6c1b481e07429d49");
     // The same day: analyze_lift_progress describes its 13-week view and possible_logging_error. Was 56253703….
     // 8 December 2026: it says how far back that view reaches (the last two years, older sessions summed up). Was c41a49cd….
-    expect(sha256(JSON.stringify(coachToolDefinitions()))).toBe("b272443ed901d1742755a8a3efe598ff64ad623d21a159061618ff60046fdbd5");
+    // 14 December 2026: a proposed calorie target reads "1200–8000", the lowest of the app's safe floors, where it read
+    // "800–8000", so a proposal under every floor is refused by the schema itself (tests/unit/coach-tools.test.ts). Was b272443e….
+    expect(sha256(JSON.stringify(coachToolDefinitions()))).toBe("6a4ea823ce995ccdc8cccd48d29fbcb38e182687c7f64262685e185274a622be");
     // 9 December 2026: the plan reply leaves session lengths, set totals and limit checks to the app's card (D37/EC-06).
     // Was 8a63b445….
     expect(sha256(PLAN_INSTRUCTIONS)).toBe("fd6e6f1606f6c1391512c99b68d11ec12ea5c0eb1177efe730295534ef76afee");
