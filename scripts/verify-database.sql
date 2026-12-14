@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 124 as passed,
-         (select count(*)::text || ' applied; expected at least 124 (through 135)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 125 as passed,
+         (select count(*)::text || ' applied; expected at least 125 (through 136)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -882,16 +882,27 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 135 | migration       | 20261214000135
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- --------------------------------------------------------------- Migration 136: AI data sharing needs onboarding first
+-- A member's own update that turns AI data sharing on needs onboarding finished and a birth year; turning it off is
+-- always allowed, and the service role is unaffected.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+136 | migration       | 20261214000136
+136 | function        | public.ai_consent_needs_onboarding() | security_invoker volatile search_path=""
+136 | no_execute      | public.ai_consent_needs_onboarding() | public,anon,authenticated
+136 | body            | public.ai_consent_needs_onboarding() | current_user not in ('authenticated', 'anon') && new.ai_data_consent_at is null && old.ai_data_consent_at is not null && new.onboarding_completed_at is null or new.birth_year is null
+136 | trigger         | public.profiles.profiles_ai_consent_needs_onboarding | public.ai_consent_needs_onboarding() && BEFORE UPDATE OF ai_data_consent_at && FOR EACH ROW
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 136 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 137 (and later) go here, one block each, in the same form:
 --
---   -- ------------------------------------------------------------------------- Migration 136: <what it does>
+--   -- ------------------------------------------------------------------------- Migration 137: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   136 | migration       | 2026MMDD000136
---   136 | column          | public.<table>.<column> | <type> not null
---   136 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   136 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   136 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   137 | migration       | 2026MMDD000137
+--   137 | column          | public.<table>.<column> | <type> not null
+--   137 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   137 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   137 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.

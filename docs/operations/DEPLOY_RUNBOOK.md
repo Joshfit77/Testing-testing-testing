@@ -58,7 +58,7 @@ Every deploy follows the same order:
 The database goes first because each new release's code needs that release's database objects, and the app's
 migrations are written to be safe under the *previous* code. The reverse is not true.
 
-### 2.1 The current release: migrations 114 to 135
+### 2.1 The current release: migrations 114 to 136
 
 | Migration | New code against the old database | Old code against the new database | Order |
 |---|---|---|---|
@@ -84,18 +84,19 @@ migrations are written to be safe under the *previous* code. The reverse is not 
 | 133 `activation_finish_lookup` | Works. The code doesn't depend on it | Works. Finishing a workout records the same first-workout activation events as before, and now reads only that workout's own sets instead of, at worst, every set the member has logged | Either; database first |
 | 134 `founder_ai_testing` | Works. Founder live testing stays closed: the server can't read the founder's status, so it refuses (outside the demo) or simulates (in it), exactly as when no approval exists. With no `FOUNDER_AI_TEST_MAX_USD` set, the server never asks | Works. Older code ignores the new tables and functions. The tester list still opens live AI for its testers on older code; the new code no longer does | Either; database first |
 | 135 `privacy_draft_outside_services` | Works. The server lists the new privacy-draft version itself before it records an acceptance (`registerLegalVersions`); if that listing fails, a sign-up skips the privacy record and onboarding asks the member to accept it | Works. Older code shows and records the earlier draft version, which stays listed | Either; database first |
+| 136 `ai_consent_needs_onboarding` | Works. The code checks onboarding and an age itself before turning AI data sharing on, and every AI feature refuses a member who hasn't finished setting up their profile | Works. The app's pages already send a member who hasn't finished onboarding to it; if one turns AI data sharing on from a screen left open, the database refuses and they see "Couldn't save your choice". Turning it off always works | Either; database first |
 
 The orders conflict: 120 and 123 must reach the database before the code, and 122 after it. Migrations are applied
 in number order (the workflow and `supabase db push` refuse to skip one), so one gap has to be accepted. While both
 assistants are off for members (true for this release), the gap after 122 affects only testers, so the safe order is:
 
-1. Apply **114 to 135** (all of them, in order, as the workflow does) and verify the database.
+1. Apply **114 to 136** (all of them, in order, as the workflow does) and verify the database.
 2. Deploy the code **straight after**. Until it is live, coach turns fail for testers (122); members are not affected.
 3. Run the smoke checks.
 
 Never deploy this code to a database that does not have 114, 118, 120 and 123: AI requests, the readiness check,
 account deletion and password resets would fail. If the assistants are ever on for members when a release like this
-ships, apply 114 to 121, deploy the code, then apply 122 to 135 straight away instead: the gap then refuses password
+ships, apply 114 to 121, deploy the code, then apply 122 to 136 straight away instead: the gap then refuses password
 resets (123) for those minutes, and members can ask for a new link afterwards. Production does not exist yet, so its
 first deploy runs the new code against a database with every migration, and none of these gaps apply.
 

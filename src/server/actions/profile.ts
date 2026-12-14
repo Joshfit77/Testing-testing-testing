@@ -17,6 +17,7 @@ import { cancelStripeSubscriptionsForUser, deleteStripeCustomer, isStripeConfigu
 import { deleteRevenueCatCustomer } from "@/server/services/store-billing";
 import { logError } from "@/server/log";
 import { RETURNING_COOKIE } from "@/lib/opening";
+import { AI_ONBOARDING_COLUMNS, aiOnboardingFinished, aiOnboardingMessage } from "@/lib/ai/onboarding-gate";
 
 function isValidTimeZone(tz: string): boolean {
   try {
@@ -73,11 +74,21 @@ export async function withdrawWellnessConsentAction(_prev: ActionState): Promise
 
 /**
  * Allow or withdraw sharing data with the AI provider for the AI coach. Withdrawing stops the coach (no further
- * data is sent); past conversations stay in the account until the user deletes them.
+ * data is sent); past conversations stay in the account until the user deletes them. Allowing needs a finished profile
+ * (onboarding, with an age), as every AI feature does (src/lib/ai/onboarding-gate.ts); the database refuses it otherwise
+ * too (migration 136). Withdrawing is always allowed.
  */
 export async function setAiDataConsentAction(allow: boolean): Promise<ActionState> {
   const user = await requireUser();
   const supabase = await getServerSupabase();
+  if (allow) {
+    const { data: profile, error: readError } = await supabase.from("profiles").select(AI_ONBOARDING_COLUMNS).eq("id", user.id).maybeSingle();
+    if (readError) {
+      logError("profile.ai_consent", readError);
+      return actionError("Couldn't save your choice. Please try again.");
+    }
+    if (!aiOnboardingFinished(profile)) return actionError(aiOnboardingMessage(profile));
+  }
   const { error } = await supabase
     .from("profiles")
     // Withdrawing AI consent also switches coaching memory off: saved notes stay (the member can view or delete them
