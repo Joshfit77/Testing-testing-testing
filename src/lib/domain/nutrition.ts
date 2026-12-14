@@ -85,6 +85,15 @@ export function activityFactor(trainingDaysPerWeek: number): number {
 }
 
 /**
+ * Lowest daily budget we will suggest without medical supervision: 1,500 kcal for men and 1,200 for women (the
+ * commonly used minimums). An older account without Male or Female gets the higher of the two: when we don't know,
+ * the cautious floor is the one that can't be too low for either.
+ */
+export function calorieFloor(sex: Sex | null | undefined): number {
+  return sex === "female" ? 1200 : 1500;
+}
+
+/**
  * A clearly-labelled ESTIMATE of daily targets. With sex, age and height it uses the
  * Mifflin-St Jeor equation times an activity factor; otherwise a simple bodyweight rule.
  * Macros follow the chosen diet style. It does not account for body composition, medical
@@ -109,7 +118,8 @@ export function estimateNutritionTargets(input: {
   }
   if (goal === "lose_fat") calories *= 0.85; // modest ~15% deficit — never aggressive
   if (goal === "build_muscle") calories *= 1.08; // small surplus
-  calories = clamp(Math.round(calories / 10) * 10, 1200, 5000);
+  // The same floor as the calorie budget: 1,200 for women, 1,500 for men and when sex isn't on file.
+  calories = clamp(Math.round(calories / 10) * 10, calorieFloor(input.sex), 5000);
 
   const proteinPerKg = goal === "lose_fat" || goal === "build_muscle" || goal === "build_strength" ? 1.8 : 1.4;
   const { protein_g, carbs_g, fat_g } = macroSplitForDiet(calories, weightKg, input.diet ?? "balanced", proteinPerKg);

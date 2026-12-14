@@ -1,5 +1,8 @@
 import { macroSplitForDiet, type DietType } from "@/lib/domain/diets";
-import { MIFFLIN_SEX_GAP, isBiologicalSex, mifflinStJeor, type Sex } from "@/lib/domain/nutrition";
+import { MIFFLIN_SEX_GAP, calorieFloor, isBiologicalSex, mifflinStJeor, type Sex } from "@/lib/domain/nutrition";
+
+// Defined beside the estimate so both target paths share one floor.
+export { calorieFloor };
 import type { PrimaryGoal } from "@/lib/domain/types";
 
 /**
@@ -27,15 +30,6 @@ export const KCAL_PER_KG = 7700;
 
 /** The highest daily target that can be saved (the nutrition_goals check constraint and the targets form). */
 export const MAX_CALORIE_TARGET = 8000;
-
-/**
- * Lowest daily budget we will suggest without medical supervision: 1,500 kcal for men and 1,200 for women (the
- * commonly used minimums). An older account without Male or Female gets the higher of the two: when we don't know,
- * the cautious floor is the one that can't be too low for either.
- */
-export function calorieFloor(sex: Sex | null | undefined): number {
-  return sex === "female" ? 1200 : 1500;
-}
 
 export function isActivityLevel(v: unknown): v is ActivityLevel {
   return typeof v === "string" && (ACTIVITY_LEVELS as readonly string[]).includes(v);

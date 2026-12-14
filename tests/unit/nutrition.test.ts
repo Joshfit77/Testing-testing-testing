@@ -1,4 +1,5 @@
 import { caloriesFromMacros, estimateNutritionTargets, progressPct, scaleMacros, sumMacros } from "@/lib/domain/nutrition";
+import { calorieFloor } from "@/lib/domain/calorie-budget";
 import { readinessBand, readinessScore } from "@/lib/domain/readiness";
 
 describe("nutrition", () => {
@@ -26,9 +27,21 @@ describe("nutrition", () => {
     // Macros should account for roughly the calorie target.
     expect(Math.abs(caloriesFromMacros(t) - t.calories)).toBeLessThan(15);
   });
-  it("never goes below the safety floor", () => {
-    const t = estimateNutritionTargets({ weightKg: 30, trainingDaysPerWeek: 0, goal: "lose_fat" });
-    expect(t.calories).toBe(1200);
+  it("never goes below the safety floor: 1,200 for women, 1,500 for men and when sex isn't on file", () => {
+    // 30 kg × 29 kcal × 0.85 ≈ 740 kcal, under every floor.
+    const base = { weightKg: 30, trainingDaysPerWeek: 0, goal: "lose_fat" as const };
+    expect(estimateNutritionTargets(base).calories).toBe(1500);
+    expect(estimateNutritionTargets({ ...base, sex: "female" }).calories).toBe(1200);
+    expect(estimateNutritionTargets({ ...base, sex: "male" }).calories).toBe(1500);
+    // With age and height a man gets the full equation, and is still held at his floor.
+    expect(estimateNutritionTargets({ ...base, sex: "male", age: 40, heightCm: 150 }).calories).toBe(1500);
+    expect(estimateNutritionTargets({ ...base, sex: "female", age: 40, heightCm: 150 }).calories).toBe(1200);
+  });
+  it("uses the same floor as the calorie budget", () => {
+    for (const sex of ["female", "male", null, undefined] as const) {
+      const t = estimateNutritionTargets({ weightKg: 30, trainingDaysPerWeek: 0, goal: "lose_fat", sex });
+      expect(t.calories).toBe(calorieFloor(sex));
+    }
   });
   it("clamps progress percentages", () => {
     expect(progressPct(50, 200)).toBe(25);

@@ -311,11 +311,13 @@ describe("daily targets (estimates)", () => {
     expect(big.calories).toBe(3310);
   });
 
-  it("the older training-days estimate is clamped to 1,200–5,000 kcal and 1.5–5 L of water", () => {
+  it("the older training-days estimate is clamped to the member's floor–5,000 kcal and 1.5–5 L of water", () => {
     expect(activityFactor(0)).toBe(1.3);
     expect(activityFactor(4)).toBe(1.6);
+    // Same floor as the calorie budget: 1,500 when sex isn't on file or for men, 1,200 for women.
     const light = estimateNutritionTargets({ weightKg: 30, trainingDaysPerWeek: 0, goal: "lose_fat" });
-    expect(light.calories).toBe(1200);
+    expect(light.calories).toBe(1500);
+    expect(estimateNutritionTargets({ weightKg: 30, trainingDaysPerWeek: 0, goal: "lose_fat", sex: "female" }).calories).toBe(1200);
     expect(light.water_ml).toBe(1500);
     const heavy = estimateNutritionTargets({ weightKg: 400, trainingDaysPerWeek: 7, goal: "build_muscle" });
     expect(heavy.calories).toBe(5000);
