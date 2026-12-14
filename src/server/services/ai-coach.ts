@@ -484,10 +484,20 @@ async function refusedReservation(
   }
 }
 
-/** The finalize_ai_usage call (one attempt). */
-function recordUsage(usageId: string, model: string, usage: TokenUsage, cost: number) {
-  return getServiceSupabase().rpc("finalize_ai_usage", {
-    p_usage_id: usageId,
+/**
+ * The database function that closes a reservation: "finalize" records what an answered request cost, "release" closes
+ * one that failed. A founder test request (migration 134) is settled through the founder functions, which take their
+ * locks in the order reservations take them, so settling never deadlocks with a reservation's clean-up of stale holds.
+ */
+export function settlementRpc(step: "finalize" | "release", founderTest: boolean): string {
+  if (step === "release") return founderTest ? "release_founder_ai_test" : "release_ai_usage";
+  return founderTest ? "finalize_founder_ai_test" : "finalize_ai_usage";
+}
+
+/** The finalize call (one attempt). */
+function recordUsage(target: Pick<Reservation, "usageId" | "founderRequestId">, model: string, usage: TokenUsage, cost: number) {
+  return getServiceSupabase().rpc(settlementRpc("finalize", Boolean(target.founderRequestId)), {
+    p_usage_id: target.usageId,
     p_model: model,
     // All input tokens (uncached + cache reads + cache writes), with the cache split recorded beside them.
     p_input_tokens: totalInputTokens(usage),
@@ -504,13 +514,14 @@ function recordUsage(usageId: string, model: string, usage: TokenUsage, cost: nu
  * Record what a reserved request actually used and cost, and alert operators when this month's global budget passes
  * 50/75/90/100% (the database decides, so each threshold alerts once).
  */
-async function finalizeUsage(usageId: string, model: string, usage: TokenUsage, cost: number, startedAt?: number, source?: AnswerSource) {
+async function finalizeUsage(target: Pick<Reservation, "usageId" | "founderRequestId">, model: string, usage: TokenUsage, cost: number, startedAt?: number, source?: AnswerSource) {
+  const usageId = target.usageId;
   // Tried twice: a request left unrecorded keeps holding one of the member's two in-flight places for up to six
   // minutes and is later closed at its estimate instead of its real cost (Phase 5 limits audit, G9).
-  let result = await recordUsage(usageId, model, usage, cost);
+  let result = await recordUsage(target, model, usage, cost);
   if (result.error) {
     await new Promise((r) => setTimeout(r, 250));
-    result = await recordUsage(usageId, model, usage, cost);
+    result = await recordUsage(target, model, usage, cost);
   }
   const { data, error } = result;
   if (error) {
@@ -559,7 +570,7 @@ async function noteBudgetExhausted(period: "day" | "month", budgetMicros: number
 async function releaseUsage(target: string | Pick<Reservation, "usageId" | "founderRequestId">, chargeMicros = 0, failure?: FailureKind): Promise<"given_back" | "counted" | "closed" | "error"> {
   const usageId = typeof target === "string" ? target : target.usageId;
   // A founder test request is settled at what was billed first (migration 134), then released the same way.
-  const fn = typeof target !== "string" && target.founderRequestId ? "release_founder_ai_test" : "release_ai_usage";
+  const fn = settlementRpc("release", typeof target !== "string" && Boolean(target.founderRequestId));
   const { data, error } = await getServiceSupabase().rpc(fn, { p_usage_id: usageId, p_charge_micros: Math.max(0, Math.ceil(chargeMicros)), p_failure_kind: failure ?? null });
   if (error) {
     logError("ai.usage_release", error);
@@ -1390,7 +1401,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
     counted = outcome === "counted";
     // Never inside crisis guidance: the note is about the member's requests, and a crisis reply is not a failure.
     if (counted && !screen.notice && !crisisCategory(screen.current)) reply = reply ? `${reply}\n\n_${FAILURE_COUNTED_NOTE}_` : `_${FAILURE_COUNTED_NOTE}_`;
-  } else await finalizeUsage(reservation.usageId, model, turnUsage, cost + safetyCost, startedAt, answerer.source);
+  } else await finalizeUsage(reservation, model, turnUsage, cost + safetyCost, startedAt, answerer.source);
   try {
     // Never a silent downgrade: when a request that called for the advanced model ran on the standard one, say why.
     const notice = mode === "chat" && route.tier === "smart" && reservation.tier === "fast" ? downgradeNotice(reservation.downgradeReason ?? "advanced_used", new Date()) : route.reason === "smart_budget_used" ? downgradeNotice("chat_share_used", new Date()) : null;
@@ -1552,7 +1563,7 @@ export async function withAiRequest<T>(
       : "unknown";
     let counted = false;
     if (charge > 0 && params.chargeMember?.(err)) {
-      await finalizeUsage(reservation.usageId, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt, answerer.source);
+      await finalizeUsage(reservation, model, { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, charge, startedAt, answerer.source);
       // Charged without a result: the same id sent again is a new request, charged again (it is never given back).
       await forgetRequestId(params.userId, params.requestId);
     } else {
@@ -1604,7 +1615,7 @@ export async function withAiRequest<T>(
       params.onCounted?.();
       await forgetRequestId(params.userId, params.requestId);
     }
-  } else await finalizeUsage(reservation.usageId, model, tokens, cost, startedAt, answerer.source);
+  } else await finalizeUsage(reservation, model, tokens, cost, startedAt, answerer.source);
   if (params.onFounderTest) {
     const readout = await readoutFor(founder, reservation.founderRequestId, answerer.source);
     if (readout) params.onFounderTest(readout);

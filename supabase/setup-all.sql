@@ -14124,7 +14124,11 @@ revoke execute on function public.activation_on_workout_write() from public, ano
 --    deleted while still open (stale-hold cleanup after a server died) settles at its hold; so does a failure released
 --    with no kind given. A request that settles above its hold is still recorded in full, and stops whatever approval is
 --    in force at that moment, even when it is not the one the request was reserved under (founder_ai_test_stop_if_over,
---    always audited).
+--    always audited). The server settles founder requests through finalize_founder_ai_test and release_founder_ai_test,
+--    which take the locks in the order reservations take them (founder testing lock, the account's lock, the app-wide
+--    budget lock, then the usage row), so a settlement never deadlocks with the clean-up of stale holds that every
+--    reservation runs. A request still open when that clean-up reaches it (more than twice the in-flight time after it
+--    was reserved) is closed there at its hold, and what it then reports is not recorded, so an over-run is not seen.
 -- 6. ai_usage_events.founder_test marks the usage rows of founder test requests.
 --
 -- Roll back (the server code before this migration ignores all of it):
@@ -14134,6 +14138,7 @@ revoke execute on function public.activation_on_workout_write() from public, ano
 --   drop function if exists public.founder_ai_test_settle_on_delete();
 --   drop function if exists public.reserve_founder_ai_test(uuid, uuid, text, text, text, integer, bigint, integer, integer, integer, bigint, text, bigint);
 --   drop function if exists public.release_founder_ai_test(uuid, bigint, text);
+--   drop function if exists public.finalize_founder_ai_test(uuid, text, integer, integer, bigint, integer, integer, bigint);
 --   drop function if exists public.founder_ai_test_stop_if_over(uuid);
 --   drop function if exists public.founder_ai_test_ticket();
 --   drop function if exists public.founder_ai_test_status();
@@ -14565,6 +14570,11 @@ revoke all on function public.founder_ai_test_stop_if_over(uuid) from public, an
 -- cancel, a reply the app couldn't read, an unknown failure, a server that died, or no kind given at all, which
 -- release_ai_usage records as unknown), it is settled at no less than its hold: the provider may have billed the whole
 -- request, and the founder caps never count less than that.
+--
+-- Lock order. A reservation takes the founder testing lock, then the account's lock, then the app-wide budget lock, and
+-- then its clean-up deletes stale holds (any account's), each delete settling that hold's founder row. A settlement that
+-- held the usage row or the founder row first and then waited for one of those locks could deadlock with a reservation
+-- whose clean-up reached the same request. So this takes them in the reservation's order before touching either row.
 create or replace function public.release_founder_ai_test(p_usage_id uuid, p_charge_micros bigint default 0, p_failure_kind text default null)
 returns table (outcome text, period text, threshold integer, spent_micros bigint, budget_micros bigint)
 language plpgsql
@@ -14574,7 +14584,15 @@ as $$
 declare
   v_charge bigint := greatest(coalesce(p_charge_micros, 0), 0);
   v_held bigint;
+  v_user uuid;
 begin
+  perform pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0));
+  select e.user_id into v_user from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null;
+  if v_user is not null then
+    perform pg_advisory_xact_lock(hashtextextended('ai_usage:' || v_user::text, 0));
+    perform pg_advisory_xact_lock(hashtextextended('ai_budget:global', 0));
+    perform 1 from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null for update;
+  end if;
   select f.held_micros into v_held from public.founder_ai_test_requests f
     where f.usage_id = p_usage_id and f.status = 'held'
       and exists (select 1 from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null);
@@ -14593,6 +14611,43 @@ end;
 $$;
 revoke all on function public.release_founder_ai_test(uuid, bigint, text) from public, anon, authenticated;
 grant execute on function public.release_founder_ai_test(uuid, bigint, text) to service_role;
+
+-- An answered founder request (or one charged without a result): finalize_ai_usage, after the same locks in the same
+-- order as release_founder_ai_test, for the same reason. finalize_ai_usage itself is unchanged (members' requests); its
+-- trigger settles the founder row and stops founder testing on an over-run, under locks already held.
+create or replace function public.finalize_founder_ai_test(
+  p_usage_id uuid,
+  p_model text,
+  p_input_tokens integer,
+  p_output_tokens integer,
+  p_cost_micros bigint,
+  p_cache_read_tokens integer default 0,
+  p_cache_write_tokens integer default 0,
+  p_no_cache_cost_micros bigint default null
+)
+returns table (period text, threshold integer, spent_micros bigint, budget_micros bigint)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user uuid;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0));
+  select e.user_id into v_user from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null;
+  if v_user is null then
+    -- Already closed (settled, released, or closed by the clean-up at its hold): nothing to record.
+    return;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('ai_usage:' || v_user::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('ai_budget:global', 0));
+  perform 1 from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null for update;
+  return query select * from public.finalize_ai_usage(p_usage_id, p_model, p_input_tokens, p_output_tokens, p_cost_micros,
+    p_cache_read_tokens, p_cache_write_tokens, p_no_cache_cost_micros);
+end;
+$$;
+revoke all on function public.finalize_founder_ai_test(uuid, text, integer, integer, bigint, integer, integer, bigint) from public, anon, authenticated;
+grant execute on function public.finalize_founder_ai_test(uuid, text, integer, integer, bigint, integer, integer, bigint) to service_role;
 
 create or replace function public.founder_ai_test_settle_on_update()
 returns trigger

@@ -191,6 +191,7 @@ describe.skipIf(!available)("database functions reachable through the public API
       // Migration 134: founder live AI testing's server-only functions.
       ["reserve_founder_ai_test", { p_ticket: id, p_user: member.id, p_assistant: "coach", p_kind: "chat", p_tier: "smart", p_per_minute: 100_000, p_global_budget_micros: 1_000_000_000_000, p_max_inflight_user: 1000, p_max_inflight_global: 100_000, p_inflight_seconds: 180, p_global_daily_budget_micros: 1_000_000_000_000, p_route_reason: "feature", p_deployment_ceiling_micros: 25_000_000 }],
       ["release_founder_ai_test", { p_usage_id: id, p_charge_micros: 0, p_failure_kind: "timeout" }],
+      ["finalize_founder_ai_test", { p_usage_id: id, p_model: "x", p_input_tokens: 0, p_output_tokens: 0, p_cost_micros: 0 }],
       ["founder_ai_test_totals", {}],
       ["founder_ai_test_hold", { p_kind: "chat", p_tier: "smart" }],
       ["founder_ai_test_usd", { p_micros: 1 }],
