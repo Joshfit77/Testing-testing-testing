@@ -193,6 +193,32 @@ describe.skipIf(!available)("founder live AI testing through the app", async () 
     coachTurn({ supabase: founder.client, userId: founder.id, plan: "pro", conversationId: null, message: "Build me a 4-day strength program", mode: "plan", signal });
   const standard = () => ({ blocks: [{ type: "text" as const, text: "Keep the bar over mid-foot." }], usage: { input_tokens: 2000, output_tokens: 200 } });
 
+  it("founder testing runs only on the standard models its holds are priced for: a dearer configured model is refused before anything is sent", async () => {
+    const before = api.requests.length;
+    const rows = founderRows().length;
+    for (const [k, v] of [["COACH_MODEL_SMART", "claude-opus-5-5"], ["COACH_MODEL_FAST", "claude-sonnet-5-5"]] as const) {
+      process.env[k] = v;
+      try {
+        const e = await failure(turn(founder));
+        expect(e.code).toBe("not_open");
+        expect(e.message).toContain("standard AI models");
+        expect((await failure(draft())).code).toBe("not_open");
+        expect((await failure(ask(founder, { assistant: "biblical", session: founder.client }))).code).toBe("not_open");
+      } finally {
+        delete process.env[k];
+      }
+    }
+    expect(api.requests.length).toBe(before);
+    expect(founderRows().length).toBe(rows);
+    // Naming the standard model itself changes nothing.
+    process.env.COACH_MODEL_SMART = "claude-sonnet-5-5";
+    try {
+      expect((await turn(founder)).founderTest?.source).toBe("stand_in");
+    } finally {
+      delete process.env.COACH_MODEL_SMART;
+    }
+  });
+
   it("a program draft the app can't read is settled at its hold, never at $0", async () => {
     // Cut off at its output limit: the structured output can't be read, and the provider bills every token of it.
     answer = () => ({ blocks: [{ type: "text", text: '{"reply":"Here is your plan","plan":{"name":"Strength block","summary":"Four days' }], stop: "max_tokens", usage: { input_tokens: 40_000, output_tokens: 16_000 } });

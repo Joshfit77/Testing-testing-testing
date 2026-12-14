@@ -5,6 +5,8 @@ import { liveGateApplies } from "@/lib/ai/live-gate";
 import {
   founderCeilingMicros,
   founderDecision,
+  founderModelsGate,
+  founderModelsPriced,
   founderStatusNeeded,
   founderSupports,
   previewSimulatedOnly,
@@ -74,7 +76,8 @@ export async function founderRoute(i: { session: SupabaseClient | null; userId: 
     userId: i.userId,
   };
   const status = founderStatusNeeded(base) && isServiceRoleConfigured() ? await readFounderStatus(i.session) : null;
-  const decision = founderDecision({ ...base, status });
+  // Only on the standard models the holds are priced for (a dearer configured model could pass a hold).
+  const decision = founderModelsGate(founderDecision({ ...base, status }), { demo, modelsPriced: founderModelsPriced(process.env) });
   return { ...decision, assistant: supported ? (i.assistant as FounderAssistant) : null, session: i.session, ceilingMicros: base.ceilingMicros, status };
 }
 

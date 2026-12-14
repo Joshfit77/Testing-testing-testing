@@ -15,6 +15,7 @@
  */
 
 import type { AiAssistant } from "@/lib/ai/live-gate";
+import { coachModelIds, DEFAULT_COACH_MODELS } from "@/lib/coach/routing";
 
 /** The deployment's ceiling on founder testing, in US dollars (server environment). Unset means $0: off. */
 export const FOUNDER_TEST_MAX_ENV = "FOUNDER_AI_TEST_MAX_USD";
@@ -49,6 +50,25 @@ export function previewSimulatedOnly(env: Env = process.env): boolean {
 export function founderHoldMicros(kind: string, tier: "fast" | "smart"): number {
   if (kind === "plan") return 300_000;
   return tier === "fast" ? 30_000 : 650_000;
+}
+
+/**
+ * Are the coach's models (which Biblical AI uses too) the standard ones the holds above are priced for? A deployment that
+ * names another model (COACH_MODEL_FAST, COACH_MODEL_SMART) could spend more on one request than its hold, so founder
+ * testing stays off there until the holds are re-priced for it.
+ */
+export function founderModelsPriced(env: Env = process.env): boolean {
+  const m = coachModelIds(env);
+  return m.fast === DEFAULT_COACH_MODELS.fast && m.smart === DEFAULT_COACH_MODELS.smart;
+}
+
+export const FOUNDER_MODELS_SIMULATED = "Founder live testing runs only on the app's standard AI models, which its spending holds are priced for; replies are simulated.";
+export const FOUNDER_MODELS_CLOSED = "Founder live testing runs only on the app's standard AI models, which its spending holds are priced for, so live answers are off.";
+
+/** A founder route on a deployment whose models the holds aren't priced for: simulated in the demo, refused outside it. */
+export function founderModelsGate(decision: FounderDecision, i: { demo: boolean; modelsPriced: boolean }): FounderDecision {
+  if (decision.kind !== "founder" || i.modelsPriced) return decision;
+  return i.demo ? { kind: "simulated", notice: FOUNDER_MODELS_SIMULATED } : { kind: "refused", notice: FOUNDER_MODELS_CLOSED };
 }
 
 /** The assistants and request kinds founder testing covers. */

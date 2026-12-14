@@ -7,6 +7,8 @@ import {
   founderCeilingMicros,
   founderDecision,
   founderHoldMicros,
+  founderModelsGate,
+  founderModelsPriced,
   founderStatusNeeded,
   founderSupports,
   previewSimulatedOnly,
@@ -109,6 +111,27 @@ describe("each request's route", () => {
     expect(founderStatusNeeded(p)).toBe(true);
     expect(founderStatusNeeded({ ...p, userId: OTHER })).toBe(false);
     expect(founderStatusNeeded({ ...p, previewSimulatedOnly: true })).toBe(false);
+  });
+});
+
+describe("the models the holds are priced for", () => {
+  it("only the standard coach models count as priced", () => {
+    expect(founderModelsPriced({})).toBe(true);
+    expect(founderModelsPriced({ COACH_MODEL_FAST: "claude-haiku-5-5", COACH_MODEL_SMART: "claude-sonnet-5-5" })).toBe(true);
+    expect(founderModelsPriced({ COACH_MODEL_SMART: "claude-opus-5-5" })).toBe(false);
+    expect(founderModelsPriced({ COACH_MODEL_FAST: "claude-sonnet-5-5" })).toBe(false);
+    expect(founderModelsPriced({ COACH_MODEL_FAST: "some-other-model" })).toBe(false);
+  });
+
+  it("a founder route on other models is simulated in the demo and refused outside it; nothing else changes", () => {
+    expect(founderModelsGate({ kind: "founder" }, { demo: false, modelsPriced: true })).toEqual({ kind: "founder" });
+    const closed = founderModelsGate({ kind: "founder" }, { demo: false, modelsPriced: false });
+    expect(closed.kind === "refused" && closed.notice).toContain("standard AI models");
+    const sim = founderModelsGate({ kind: "founder" }, { demo: true, modelsPriced: false });
+    expect(sim.kind === "simulated" && sim.notice).toContain("simulated");
+    for (const d of [{ kind: "none" } as const, { kind: "refused", notice: null } as const, { kind: "simulated", notice: null } as const]) {
+      expect(founderModelsGate(d, { demo: false, modelsPriced: false })).toEqual(d);
+    }
   });
 });
 

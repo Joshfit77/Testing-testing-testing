@@ -35,6 +35,7 @@ header, a query parameter) cannot reach a live answer this way. The public switc
 | The approved daily cap | Hard cap per UTC day. Reaching it stops founder testing until midnight UTC. |
 | Each request's ceiling | Reserved before the request is sent, in one database step, so two requests at once can't both pass the last cents (`tests/integration/founder-ai-test-db.test.ts` sends 30 at once against a $2.00 approval and exactly 3 pass). |
 | Settlement | After the answer, the reservation is replaced by what the answer actually cost. When that can't be known (a request cut off by a time-out or a cancel, a reply the app couldn't read, a lost connection), the whole reservation counts, because the provider may have billed all of it. |
+| The standard models | Each request's reservation (its hold) is priced for the app's standard models. If the deployment names another model (`COACH_MODEL_FAST`, `COACH_MODEL_SMART`), founder testing turns itself off, because one request could then cost more than its hold. |
 | The emergency stop | The existing AI emergency stop still stops everything, founder testing included. |
 | **Stop now** | On the admin Live AI page. Ends the approval at once, with a reason, recorded in the admin audit log. |
 
