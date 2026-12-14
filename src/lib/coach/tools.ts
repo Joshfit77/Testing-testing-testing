@@ -29,6 +29,12 @@ import { trainingChangeSchema, type TrainingChange } from "@/lib/domain/adaptive
 const slug = z.string().trim().regex(/^[a-z0-9-]{2,80}$/, "Use an exercise slug like 'bench-press'.");
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
 
+/**
+ * The lowest calorie target the coach may propose for anyone: the lowest of the app's safe floors (calorieFloor), so a
+ * proposal below every floor is refused by the schema itself. calorieFloor stays the check for each athlete's own floor.
+ */
+export const LOWEST_CALORIE_TARGET = Math.min(calorieFloor("female"), calorieFloor("male"), calorieFloor(null));
+
 export const TOOL_INPUT_SCHEMAS = {
   get_recent_workouts: z.strictObject({
     days: z.number().int().min(1).max(365),
@@ -76,7 +82,7 @@ export const TOOL_INPUT_SCHEMAS = {
     reason: z.string().trim().min(3).max(300),
   }),
   propose_nutrition_targets: z.strictObject({
-    calories: z.number().int().min(800).max(8000),
+    calories: z.number().int().min(LOWEST_CALORIE_TARGET).max(8000),
     protein_g: z.number().int().min(0).max(MACRO_TARGET_MAX.protein_g),
     carbs_g: z.number().int().min(0).max(MACRO_TARGET_MAX.carbs_g),
     fat_g: z.number().int().min(0).max(MACRO_TARGET_MAX.fat_g),
@@ -262,7 +268,7 @@ const DEFINITIONS: { name: ToolName; description: string; input_schema: JsonSche
     description:
       "Suggest new daily nutrition targets (calories and macros). Nothing changes until the athlete taps Confirm. Only call this when the athlete asked for new targets or agreed to a change. Calories must be at or above the safe floor and macros must add up to roughly the calories (4/4/9 kcal per g).",
     input_schema: obj({
-      calories: int("Daily calories, 800–8000 (never below the athlete's safe floor)."),
+      calories: int(`Daily calories, ${LOWEST_CALORIE_TARGET}–8000 (never below the athlete's safe floor).`),
       protein_g: int("Grams of protein per day."),
       carbs_g: int("Grams of carbohydrate per day."),
       fat_g: int("Grams of fat per day."),
@@ -516,7 +522,7 @@ export const coachProposalSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal("nutrition_targets"),
-    calories: z.number().int().min(800).max(8000),
+    calories: z.number().int().min(LOWEST_CALORIE_TARGET).max(8000),
     protein_g: z.number().int().min(0).max(MACRO_TARGET_MAX.protein_g),
     carbs_g: z.number().int().min(0).max(MACRO_TARGET_MAX.carbs_g),
     fat_g: z.number().int().min(0).max(MACRO_TARGET_MAX.fat_g),

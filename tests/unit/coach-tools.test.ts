@@ -190,6 +190,23 @@ describe("calculator", () => {
     expect(checkNutritionTargets({ calories: 2000, protein_g: 100, carbs_g: 100, fat_g: 20 }, ctx).join(" ")).toMatch(/doesn't match/);
     expect(checkNutritionTargets({ calories: 2000, protein_g: 250, carbs_g: 150, fat_g: 44 }, ctx).join(" ")).toMatch(/g\/kg/);
   });
+
+  it("refuses a calorie target below every safe floor in the schema itself, and the floor check still decides per athlete", () => {
+    const targets = (calories: number) => ({ calories, protein_g: 90, carbs_g: 120, fat_g: 40, reason: "A steady, sustainable change." });
+    // 1,200 kcal is the lowest floor (calorieFloor: 1,200 female, 1,500 otherwise); nothing below it reaches the check.
+    for (const calories of [800, 1000, 1199]) {
+      expect(TOOL_INPUT_SCHEMAS.propose_nutrition_targets.safeParse(targets(calories)).success, String(calories)).toBe(false);
+      expect(coachProposalSchema.safeParse({ kind: "nutrition_targets", ...targets(calories), previous: null }).success, String(calories)).toBe(false);
+    }
+    expect(TOOL_INPUT_SCHEMAS.propose_nutrition_targets.safeParse(targets(1200)).success).toBe(true);
+    expect(coachProposalSchema.safeParse({ kind: "nutrition_targets", ...targets(1200), previous: null }).success).toBe(true);
+    // The model is told the same range it is held to.
+    const def = coachToolDefinitions().find((d) => d.name === "propose_nutrition_targets")!;
+    expect(JSON.stringify(def.input_schema)).toContain("Daily calories, 1200–8000");
+    // The schema allows 1,300 kcal; the floor check still refuses it for anyone whose floor is 1,500.
+    expect(checkNutritionTargets({ calories: 1300, protein_g: 100, carbs_g: 145, fat_g: 40 }, { sex: "male", weightKg: 80 })[0]).toMatch(/at least 1500 kcal/);
+    expect(checkNutritionTargets({ calories: 1300, protein_g: 100, carbs_g: 145, fat_g: 40 }, { sex: null, weightKg: 80 })[0]).toMatch(/at least 1500 kcal/);
+  });
 });
 
 describe("tool handlers (mocked Supabase, user-scoped)", () => {

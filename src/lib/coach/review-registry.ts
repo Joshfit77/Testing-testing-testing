@@ -239,12 +239,12 @@ export const REGISTRY: readonly RegistryEntry[] = [
     area: "nutrition",
     title: "Bounds on what a coach proposal may hold (targets, body weight, training changes)",
     pins: [
-      { file: TOOLS, names: ["coachProposalSchema", "TOOL_INPUT_SCHEMAS", "ANALYSIS_DEFAULTS"] },
+      { file: TOOLS, names: ["coachProposalSchema", "TOOL_INPUT_SCHEMAS", "ANALYSIS_DEFAULTS", "LOWEST_CALORIE_TARGET"] },
       { file: ADAPT, names: ["trainingModifySchema", "trainingChangeSchema"] },
     ],
     kind: "rules",
     current:
-      "A proposed calorie target must be 800–8,000 kcal before the checks above (which then apply the floor); body weight 25–400 kg; training changes within the listed set, rep and load ranges; the coach's tools read 12 weeks of lifts, 8 of runs and 14 days of recovery and nutrition by default. The review sheet lists each bound by line.",
+      "A proposed calorie target must be 1,200–8,000 kcal before the checks above (1,200 is the lowest safe floor, so nothing under every floor gets through; the floor check then applies each athlete's own floor); body weight 25–400 kg; training changes within the listed set, rep and load ranges; the coach's tools read 12 weeks of lifts, 8 of runs and 14 days of recovery and nutrition by default. The review sheet lists each bound by line.",
     source: "none recorded",
     reviewers: ["registered dietitian", "strength and conditioning coach"],
   },
