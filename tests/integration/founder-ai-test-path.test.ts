@@ -189,6 +189,43 @@ describe.skipIf(!available)("founder live AI testing through the app", async () 
     expect(Number(last[1])).toBeLessThanOrEqual(Number(last[2]));
   });
 
+  const draft = (signal?: AbortSignal) =>
+    coachTurn({ supabase: founder.client, userId: founder.id, plan: "pro", conversationId: null, message: "Build me a 4-day strength program", mode: "plan", signal });
+  const standard = () => ({ blocks: [{ type: "text" as const, text: "Keep the bar over mid-foot." }], usage: { input_tokens: 2000, output_tokens: 200 } });
+
+  it("a program draft the app can't read is settled at its hold, never at $0", async () => {
+    // Cut off at its output limit: the structured output can't be read, and the provider bills every token of it.
+    answer = () => ({ blocks: [{ type: "text", text: '{"reply":"Here is your plan","plan":{"name":"Strength block","summary":"Four days' }], stop: "max_tokens", usage: { input_tokens: 40_000, output_tokens: 16_000 } });
+    try {
+      expect((await failure(draft())).code).toBe("provider");
+    } finally {
+      answer = standard;
+    }
+    const last = founderRows().at(-1)!;
+    expect(last[3]).toBe("unreadable");
+    expect(last[2]).toBe("300000");
+    expect(Number(last[1])).toBeGreaterThanOrEqual(300_000);
+  });
+
+  it("a program draft cancelled while the provider is still writing is settled at its hold", async () => {
+    answer = () => ({ hang: true });
+    const ac = new AbortController();
+    const sent = api.requests.length;
+    const p = failure(draft(ac.signal));
+    try {
+      const t0 = Date.now();
+      while (api.requests.length === sent && Date.now() - t0 < 20_000) await new Promise((r) => setTimeout(r, 25));
+      expect(api.requests.length).toBe(sent + 1);
+      ac.abort();
+      await p;
+    } finally {
+      answer = standard;
+    }
+    const last = founderRows().at(-1)!;
+    expect(last[3]).toBe("cancelled");
+    expect(Number(last[1])).toBeGreaterThanOrEqual(Number(last[2]));
+  });
+
   it("the administrators' emergency stop is honoured on the founder pathway", async () => {
     const hadRow = sql(`select count(*) from public.ai_budget_settings`)[0]![0] !== "0";
     const prior = hadRow ? sql(`select emergency_stop from public.ai_budget_settings where id`)[0]![0] : null;

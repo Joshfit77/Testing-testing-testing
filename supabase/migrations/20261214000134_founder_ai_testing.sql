@@ -25,8 +25,9 @@
 --    transaction. Member figures for this account are worked out here so the member allowance never decides for the
 --    founder path (and is never changed for anyone else).
 -- 5. Settlement cannot be skipped: when the usage row is closed (finalize_ai_usage, or release_ai_usage's "counted"),
---    a trigger settles the founder row at the recorded cost; release_founder_ai_test settles at the charge on a failure;
---    a usage row deleted while still open (stale-hold cleanup after a server died) settles at its hold.
+--    a trigger settles the founder row at the recorded cost; release_founder_ai_test settles at the charge on a failure,
+--    and at no less than the hold when what was billed can't be known (cut off, cancelled, unreadable); a usage row
+--    deleted while still open (stale-hold cleanup after a server died) settles at its hold.
 -- 6. ai_usage_events.founder_test marks the usage rows of founder test requests.
 --
 -- Roll back (the server code before this migration ignores all of it):
@@ -404,19 +405,31 @@ revoke all on function public.reserve_founder_ai_test(uuid, uuid, text, text, te
 grant execute on function public.reserve_founder_ai_test(uuid, uuid, text, text, text, integer, bigint, integer, integer, integer, bigint, text, bigint) to service_role;
 
 -- ------------------------------------------------------------------------------------------------ 8. settlement
--- A failed founder request: settled at what the provider billed, then released as any request (release_ai_usage).
+-- A failed founder request: settled at what the provider billed, then released as any request (release_ai_usage), with
+-- the same charge so the app-wide figures agree. When what was billed can't be known (cut off by a time-out or a
+-- cancel, a reply the app couldn't read, an unknown failure, a server that died), it is settled at no less than its
+-- hold: the provider may have billed the whole request, and the founder caps never count less than that.
 create or replace function public.release_founder_ai_test(p_usage_id uuid, p_charge_micros bigint default 0, p_failure_kind text default null)
 returns table (outcome text, period text, threshold integer, spent_micros bigint, budget_micros bigint)
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_charge bigint := greatest(coalesce(p_charge_micros, 0), 0);
+  v_held bigint;
 begin
-  update public.founder_ai_test_requests f
-    set settled_micros = greatest(coalesce(p_charge_micros, 0), 0), status = 'settled', settled_at = now(), failure_kind = coalesce(p_failure_kind, 'unknown')
+  select f.held_micros into v_held from public.founder_ai_test_requests f
     where f.usage_id = p_usage_id and f.status = 'held'
       and exists (select 1 from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null);
-  return query select * from public.release_ai_usage(p_usage_id, p_charge_micros, p_failure_kind);
+  if v_held is not null and p_failure_kind in ('timeout', 'cancelled', 'unreadable', 'unknown', 'server_died') then
+    v_charge := greatest(v_charge, v_held);
+  end if;
+  update public.founder_ai_test_requests f
+    set settled_micros = v_charge, status = 'settled', settled_at = now(), failure_kind = coalesce(p_failure_kind, 'unknown')
+    where f.usage_id = p_usage_id and f.status = 'held'
+      and exists (select 1 from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null);
+  return query select * from public.release_ai_usage(p_usage_id, v_charge, p_failure_kind);
 end;
 $$;
 revoke all on function public.release_founder_ai_test(uuid, bigint, text) from public, anon, authenticated;

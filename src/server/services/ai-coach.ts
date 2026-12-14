@@ -360,15 +360,25 @@ async function reserveUsage(
   });
   const row = (data as { usage_id: string; model_tier: ModelTier; downgrade_reason: DowngradeReason | null }[] | null)?.[0];
   if (error || !row) return refusedReservation(error, kind, usage, budget);
-  return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null, founderRequestId: null };
+  return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null, founderRequestId: null, founderHeldMicros: 0 };
 }
 
-/** A reservation: the usage row, the tier allowed, and the founder request row when on the founder pathway. */
+/** A reservation: the usage row, the tier allowed, and the founder request row (and its hold) on the founder pathway. */
 interface Reservation {
   usageId: string;
   tier: ModelTier;
   downgradeReason: DowngradeReason | null;
   founderRequestId: string | null;
+  founderHeldMicros: number;
+}
+
+/**
+ * What a failed request is charged on the founder pathway when what the provider billed can't be known (cut off, a reply
+ * that couldn't be read, a connection lost mid-reply): at least its hold, so the founder caps never count less than the
+ * provider may have billed (migration 134 does the same for the failure kinds it can see). Members: unchanged.
+ */
+function founderFloor(reservation: Pick<Reservation, "founderRequestId" | "founderHeldMicros">, chargeMicros: number, unknownCost: boolean): number {
+  return reservation.founderRequestId && unknownCost ? Math.max(chargeMicros, reservation.founderHeldMicros) : chargeMicros;
 }
 
 /**
@@ -412,7 +422,7 @@ async function reserveFounder(
     p_route_reason: routeReason,
     p_deployment_ceiling_micros: founder.ceilingMicros,
   });
-  const row = (data as { usage_id: string; model_tier: ModelTier; request_id: string; downgrade_reason: DowngradeReason | null }[] | null)?.[0];
+  const row = (data as { usage_id: string; model_tier: ModelTier; request_id: string; held_micros: number | string; downgrade_reason: DowngradeReason | null }[] | null)?.[0];
   if (error || !row) {
     const msg = error?.message ?? "";
     const caps = founder.status?.eligible ? founder.status : null;
@@ -423,7 +433,7 @@ async function reserveFounder(
     if (msg.includes("founder_test_")) throw refuse(msg.includes("founder_test_not_approved") || msg.includes("founder_test_inert") ? "not_approved" : "not_eligible", LIVE_AI_NOT_OPEN);
     return refusedReservation(error, kind, usage, budget);
   }
-  return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null, founderRequestId: row.request_id };
+  return { usageId: row.usage_id, tier: row.model_tier, downgradeReason: row.downgrade_reason ?? null, founderRequestId: row.request_id, founderHeldMicros: Number(row.held_micros) || 0 };
 }
 
 /** Why a reservation was refused, as the member is told it. Always throws. */
@@ -1349,7 +1359,8 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
       : err instanceof Anthropic.APIError ? "provider_error"
       : err instanceof Anthropic.AnthropicError ? "unreadable"
       : "unknown";
-    const released = await releaseUsage(reservation, safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0), failed);
+    const charge = safetyCost + meter.costMicros + (cutOff ? expectedCostMicros(mode, reservation.tier) : 0);
+    const released = await releaseUsage(reservation, founderFloor(reservation, charge, cutOff || failed === "unreadable" || failed === "unknown" || err instanceof Anthropic.APIConnectionError), failed);
     await removeTurn();
     // The route's deadline passed, or one provider request ran out its own time: said as such (not "cancelled").
     if (deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionTimeoutError) throw new AiError("provider", TIMEOUT_MESSAGE);
@@ -1527,7 +1538,7 @@ export async function withAiRequest<T>(
     const reported = err instanceof AiError && Number.isFinite(err.billedMicros) ? Math.max(0, err.billedMicros ?? 0) : 0;
     const soFar = Number(params.billedSoFar?.() ?? 0);
     const billed = Math.max(reported, Number.isFinite(soFar) ? Math.max(0, soFar) : 0);
-    const charge = billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0);
+    const charge = founderFloor(reservation, billed + (cutOff || unreadable ? expectedCostMicros(params.kind, reservation.tier) : 0), cutOff || unreadable || deadlinePassed(params.signal) || err instanceof Anthropic.APIConnectionError);
     // What went wrong (migration 114): the feature says so for an answer it couldn't use; otherwise read from the error.
     // A deadline that passed is a time-out whatever the SDK threw (it reports an aborted signal as a user abort).
     const timedOut = deadlinePassed(params.signal);

@@ -228,15 +228,20 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     state.wipeRequests();
   });
 
-  it("settlement: finalize at actual, release at the charge, a deleted hold at the hold, more than the hold in full", async () => {
+  it("settlement: finalize at actual, release at the charge (at least the hold when the cost can't be known), a deleted hold at the hold, more than the hold in full", async () => {
     const a = row(await reserve());
     const fin = await svc.rpc("finalize_ai_usage", { p_usage_id: a.usage_id, p_model: "test-model", p_input_tokens: 10, p_output_tokens: 10, p_cost_micros: 12_345, p_cache_read_tokens: 0, p_cache_write_tokens: 0, p_no_cache_cost_micros: 12_345 });
     expect(fin.error).toBeNull();
     expect(sql(`select status, settled_micros, model from public.founder_ai_test_requests where id = '${a.request_id}'`)).toEqual([["settled", "12345", "test-model"]]);
 
+    // Cut off by a time-out: the provider may have billed the whole request, so it is settled at its hold.
     const b = row(await reserve());
     expect((await svc.rpc("release_founder_ai_test", { p_usage_id: b.usage_id, p_charge_micros: 4_321, p_failure_kind: "timeout" })).error).toBeNull();
-    expect(sql(`select status, settled_micros, failure_kind from public.founder_ai_test_requests where id = '${b.request_id}'`)).toEqual([["settled", "4321", "timeout"]]);
+    expect(sql(`select status, settled_micros, failure_kind from public.founder_ai_test_requests where id = '${b.request_id}'`)).toEqual([["settled", String(SMART), "timeout"]]);
+    // A failure whose cost is known (an answer that failed the checks) is settled at that cost.
+    const b2 = row(await reserve());
+    expect((await svc.rpc("release_founder_ai_test", { p_usage_id: b2.usage_id, p_charge_micros: 4_321, p_failure_kind: "invalid_output" })).error).toBeNull();
+    expect(sql(`select status, settled_micros, failure_kind from public.founder_ai_test_requests where id = '${b2.request_id}'`)).toEqual([["settled", "4321", "invalid_output"]]);
 
     const c = row(await reserve());
     expect((await svc.from("ai_usage_events").delete().eq("id", c.usage_id)).error).toBeNull();
@@ -250,7 +255,7 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     // A cost above the hold is recorded in full, and the next request is refused once committed + hold passes the cap.
     const e = row(await reserve());
     expect((await svc.rpc("finalize_ai_usage", { p_usage_id: e.usage_id, p_model: "test-model", p_input_tokens: 1, p_output_tokens: 1, p_cost_micros: 900_000, p_cache_read_tokens: 0, p_cache_write_tokens: 0, p_no_cache_cost_micros: 900_000 })).error).toBeNull();
-    expect(committed().total).toBe(12_345 + 4_321 + SMART + FAST + 900_000);
+    expect(committed().total).toBe(12_345 + SMART + 4_321 + SMART + FAST + 900_000);
     expect((await reserve()).error?.message).toContain("founder_test_total_cap");
 
     // Settled rows can't be changed or removed, even by the service role.
