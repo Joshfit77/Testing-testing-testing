@@ -364,8 +364,15 @@ test.describe("demo flows", () => {
     // is open, goes straight on to it. Bible questions in the preview are covered by the Biblical AI test below.
     await page.goto("/faith/ask");
     await expect(page.locator("main").first()).toBeVisible();
-    await expect(page.getByLabel("Your question")).toHaveCount(0);
-    if (!/\/faith\/biblical-ai/.test(page.url())) await expect(page.getByTestId("bible-helper-unavailable").or(page.getByTestId("bible-helper-moved"))).toBeVisible();
+    // The retired helper's own question box never comes back, whichever way the address resolves.
+    await expect(page.locator("#bible-question")).toHaveCount(0);
+    if (/\/faith\/biblical-ai/.test(page.url())) {
+      // Sent on to Biblical AI: its own page (with its own question box) is what answers.
+      await expect(page.getByTestId("biblical-ai-header")).toBeVisible();
+    } else {
+      await expect(page.getByLabel("Your question")).toHaveCount(0);
+      await expect(page.getByTestId("bible-helper-unavailable").or(page.getByTestId("bible-helper-moved"))).toBeVisible();
+    }
   });
 
   test("a workout can be logged and saved", async ({ page }) => {
