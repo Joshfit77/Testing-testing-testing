@@ -107,7 +107,8 @@ How it works (`src/lib/supabase/internal.ts`, `src/lib/supabase/read-error.ts`, 
   a caller can't give a read longer. Each request of a paged scan has its own 8 seconds. A legitimately slow read at
   production scale would fail; the limit is `SERVER_READ_DEADLINE_MS` in `src/lib/supabase/internal.ts`.
 - Sign-in (Auth) and file storage requests are not covered by the 8-second limit; Auth has its own outage handling.
-- This is not a fix for the server's memory growth under sustained load (measured still growing with it in place).
+- On its own this did not stop the server's memory growth under sustained load; that is fixed separately (see
+  "Server memory under sustained load" below).
 
 In the logs: `scope: "data.unavailable"` (with `where`: page or action, and the first part of the route; never the
 query or the member) at most once every 10 seconds per place, with the number held back since. Many of these at once
@@ -120,6 +121,26 @@ throws its read error for an outage goes there too. Not yet covered: some second
 pages) still show an empty section; the member's plan reads as Free while it can't be read (Pro features are hidden,
 nothing is changed); and on other pages a loader that throws its read error shows the error page (a 500) after about
 8 seconds instead of "try again". See the known limitation in `docs/decisions/DECISIONS.md`.
+
+### Server memory under sustained load
+
+Until the change in `src/lib/abort-reason-stacks.ts`, a server under continuous traffic kept every page render it had
+finished and never freed them while requests kept arriving: about 95-110 KB per request with a realistic mix, so a
+process capped at a 1 GB heap ran out of memory after about 8 minutes at about 20 requests a second (local
+measurements). The cause was in how Next.js/React and Node interact, not in a cache of ours: React aborts each finished
+render's cache controller with an Error, that Error's unread stack trace kept the `setImmediate` it was raised in, and
+that Immediate kept the overlapping requests' contexts, and so on from one render to the next. Route handlers (the
+`/api/` routes) kept nothing; page renders and server actions did. At server start (`register` in
+`src/instrumentation.ts`) every `AbortController#abort` now reads its reason's stack once, which releases it.
+
+Measured locally after the change (same mix, c=10, 1 GB heap cap): about 0.3-2 KB per request, the live heap level
+at about 200-210 MB for 30 minutes (29,384 requests, no errors) and RSS about 600 MB. Not measured on hosted
+infrastructure.
+
+Still worth keeping: an old-space cap (`NODE_OPTIONS=--max-old-space-size=` about 50-70% of the container's memory),
+restart on crash, and an alert on RSS. If memory climbs steadily again under steady traffic, check that the
+instrumentation hook still runs (it needs the Node.js runtime) and look for a newer Next.js/React that no longer
+aborts with an Error whose stack is never read.
 
 ## 6. Contacts to keep in one private place
 
