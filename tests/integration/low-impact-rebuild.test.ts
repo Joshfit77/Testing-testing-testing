@@ -78,7 +78,7 @@ describe.skipIf(!available)("low impact reaches the rebuilt starter program", ()
   }
 
   beforeAll(async () => {
-    m = await createTestUser("low-impact");
+    m = await createTestUser("low-impact", { onboarded: false });
     // What a sign-up through the app records; the database requires it to finish onboarding (migration 121).
     await recordSignupAcceptances(m.id);
     current = m.client;

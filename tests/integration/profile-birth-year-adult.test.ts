@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 async function member(label: string): Promise<TestUser> {
-  const u = await createTestUser(label);
+  const u = await createTestUser(label, { onboarded: false });
   users.push(u);
   return u;
 }

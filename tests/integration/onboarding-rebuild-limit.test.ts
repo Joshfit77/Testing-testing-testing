@@ -62,7 +62,7 @@ describe.skipIf(!available)("rebuilding the starter program from Training prefer
   };
 
   beforeAll(async () => {
-    m = await createTestUser("onboard-limit");
+    m = await createTestUser("onboard-limit", { onboarded: false });
     await recordSignupAcceptances(m.id);
     current = m.client;
     // The first save completes onboarding and builds the first starter program.

@@ -18,7 +18,7 @@ describe.skipIf(!available)("coach with nothing on file", async () => {
   let unshared: TestUser;
 
   beforeAll(async () => {
-    [shared, unshared] = await Promise.all([createTestUser("nothing-shared"), createTestUser("nothing-unshared")]);
+    [shared, unshared] = await Promise.all([createTestUser("nothing-shared", { onboarded: false }), createTestUser("nothing-unshared", { onboarded: false })]);
     await Promise.all([grantPlan(shared, "pro"), grantPlan(unshared, "pro")]);
     const now = new Date().toISOString();
     const admin = serviceClient();

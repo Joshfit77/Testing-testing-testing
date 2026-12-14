@@ -128,7 +128,7 @@ describe.skipIf(!available)("onboarding when the profile read fails: an existing
   const weightsOf = async (id: string) => (await svc.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", id)).data ?? [];
 
   beforeAll(async () => {
-    [existing, fresh, withGoals] = await Promise.all([createTestUser("ob-readfail-existing"), createTestUser("ob-readfail-new"), createTestUser("ob-readfail-goals")]);
+    [existing, fresh, withGoals] = await Promise.all([createTestUser("ob-readfail-existing", { onboarded: false }), createTestUser("ob-readfail-new", { onboarded: false }), createTestUser("ob-readfail-goals", { onboarded: false })]);
     await Promise.all([existing, fresh, withGoals].map((u) => recordSignupAcceptances(u.id)));
     // A member who finished onboarding and then set their own nutrition goals.
     const g = await svc.from("profiles").update({ onboarding_completed_at: COMPLETED, timezone: "UTC" }).eq("id", withGoals.id);

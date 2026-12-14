@@ -73,7 +73,7 @@ describe.skipIf(!available)("onboarding: saved progress, completion once, and co
   const activeOf = async (id: string) => (await svc.from("user_programs").select("id, status").eq("user_id", id).eq("status", "active")).data ?? [];
 
   beforeAll(async () => {
-    [m, other, racer, existing] = await Promise.all([createTestUser("ob-member"), createTestUser("ob-other"), createTestUser("ob-racer"), createTestUser("ob-existing")]);
+    [m, other, racer, existing] = await Promise.all([createTestUser("ob-member", { onboarded: false }), createTestUser("ob-other", { onboarded: false }), createTestUser("ob-racer", { onboarded: false }), createTestUser("ob-existing", { onboarded: false })]);
     // What a sign-up through the app records; the database requires it to finish onboarding (migration 121).
     await Promise.all([m, other, racer, existing].map((u) => recordSignupAcceptances(u.id)));
     current = m.client;
@@ -241,7 +241,7 @@ describe.skipIf(!available)("onboarding: saved progress, completion once, and co
   });
 
   it("is deleted with the account", async () => {
-    const temp = await createTestUser("ob-temp");
+    const temp = await createTestUser("ob-temp", { onboarded: false });
     await temp.client.from("onboarding_drafts").insert({ user_id: temp.id, answers: { step: 2, name: "Temp" } });
     expect(await draftRow(temp.id)).not.toBeNull();
     await deleteTestUser(temp);

@@ -43,13 +43,26 @@ export interface TestUser {
   client: SupabaseClient;
 }
 
-/** Create a confirmed user via the admin API and return a client signed in as them (RLS applies). */
-export async function createTestUser(label: string, opts: { id?: string } = {}): Promise<TestUser> {
+/** The birth year a test user made by createTestUser is given: an adult (30). */
+export const TEST_USER_BIRTH_YEAR = new Date().getUTCFullYear() - 30;
+
+/**
+ * Create a confirmed user via the admin API and return a client signed in as them (RLS applies).
+ *
+ * The user has finished onboarding (onboarding_completed_at and an adult birth year, set by the server as the app's own
+ * onboarding sets them), like every member who uses the app past its first screens. Pass `onboarded: false` for a
+ * member who signed up but hasn't finished onboarding: neither is set, as right after sign-up.
+ */
+export async function createTestUser(label: string, opts: { id?: string; onboarded?: boolean } = {}): Promise<TestUser> {
   const admin = serviceClient();
   const email = `it-${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
   const password = "Integration-Test-1";
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { display_name: label }, ...(opts.id ? { id: opts.id } : {}) });
   if (error || !data.user) throw error ?? new Error("createUser failed");
+  if (opts.onboarded !== false) {
+    const { error: onboardError } = await admin.from("profiles").update({ onboarding_completed_at: new Date().toISOString(), birth_year: TEST_USER_BIRTH_YEAR }).eq("id", data.user.id);
+    if (onboardError) throw onboardError;
+  }
   const client = anonClient();
   const { error: signInErr } = await client.auth.signInWithPassword({ email, password });
   if (signInErr) throw signInErr;
