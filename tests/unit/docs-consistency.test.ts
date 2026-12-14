@@ -119,6 +119,28 @@ describe("the Biblical AI readiness documents", () => {
   });
 });
 
+describe("the opening's approval record", () => {
+  // The decision record and docs/OPENING.md must agree on what the opening does and whether that behaviour is approved.
+  const decisions = read("docs/decisions/DECISIONS.md");
+  const opening = read("docs/OPENING.md");
+  const row = decisions.split("\n").find((l) => l.startsWith("| **The opening (the Narrow Gate door")) ?? "";
+
+  it("does not call docs/OPENING.md the approved description of a behaviour it no longer describes", () => {
+    expect(row.length).toBeGreaterThan(100);
+    if (/waits until you tap the door/.test(opening)) {
+      expect(row).not.toMatch(/until then `docs\/OPENING\.md` stays the approved description/);
+      expect(row).not.toMatch(/work has started on a tap-to-open door/);
+      // Either the founder's written approval is recorded with its date, or the record says it is still awaited.
+      const approved = /approved in writing by the founder on \d{1,2} [A-Z][a-z]+ \d{4}/.test(row);
+      if (!approved) {
+        expect(row).toMatch(/awaiting the founder's written approval/);
+        expect(opening).toMatch(/written approval of this exact behaviour\s+is not yet recorded/);
+        expect(decisions).toMatch(/\| Approve, in writing, the tap-to-open door's exact behaviour/);
+      }
+    }
+  });
+});
+
 describe("the phone checklists", () => {
   it("number each test once, so a result or a reference names one row", () => {
     for (const file of ["docs/production-consolidation/ANDROID_DEVICE_TESTING.md", "docs/production-consolidation/IPHONE_DEVICE_TESTING.md"]) {

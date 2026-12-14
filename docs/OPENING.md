@@ -4,6 +4,10 @@ The app's entrance. It plays every time the app is opened fresh: it shows the na
 waits until you tap the door. The door then swings open on its hinge, the camera moves through the doorway into the
 light, and the app appears. Nothing here is deployed.
 
+**Status:** built at the founder's request (December 2026). The founder's written approval of this exact behaviour
+is not yet recorded (`docs/decisions/DECISIONS.md`, section 3); the earlier automatic opening, the last approved one,
+is recoverable from git (`docs/OPENING.md` at commit `07ff1f5d`).
+
 ## What you see
 
 | Time | |
