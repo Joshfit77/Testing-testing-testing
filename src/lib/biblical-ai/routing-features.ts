@@ -4,7 +4,7 @@
  * the hand-written vocabulary's score per area, and flags for references, Bible books, biblical people, rulers and
  * peoples, first-person wording and quoted words.
  */
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences } from "@/lib/bible/find-references";
 import type { CategoryId } from "./config";
 import { BIBLICAL_PEOPLE, BOOK_NAMES, RULERS_AND_PEOPLES, lexiconScores, words } from "./routing-lexicon";
 

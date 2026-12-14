@@ -70,7 +70,7 @@ vi.mock("@/server/services/ai-live-testers", async (original) => ({ ...(await or
 vi.mock("@/server/rate-limit", () => ({ rateLimit: async () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
-vi.mock("@/server/services/bible-ai", () => ({
+vi.mock("@/server/services/biblical-ai-gate", () => ({
   bibleAiBlocked: async () => {
     if (blockedError) {
       const { AiError } = await import("@/server/services/ai-coach");

@@ -7,7 +7,7 @@ import type { PromptDocument, PromptPassage, PromptWord } from "@/lib/biblical-a
 import type { SourceDocument } from "@/lib/biblical-ai/answer";
 import { findScriptureReferences, normalizeReferenceText } from "@/lib/biblical-ai/references";
 import { CRISIS_CARE_WITHHELD, EATING_CARE_WITHHELD, needsEatingCare } from "@/lib/biblical-ai/care";
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences } from "@/lib/bible/find-references";
 import { expandStem, isStopWord, normalizeText, stem, STOP_WORDS } from "@/lib/biblical-ai/retrieval-text";
 import { AFTER, BEFORE, CHAPTER_N, NEXT, PARALLEL, pointsBack, VERSE_N } from "@/lib/biblical-ai/follow-up";
 import { TOPICS } from "@/lib/biblical-ai/topic-index";

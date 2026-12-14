@@ -1,4 +1,4 @@
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences } from "@/lib/bible/find-references";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
 import type { ScriptureRef } from "@/lib/bible/reference";
 

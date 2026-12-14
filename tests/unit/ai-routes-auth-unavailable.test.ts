@@ -35,16 +35,14 @@ const coachTurn = vi.fn();
 const askBiblicalAi = vi.fn();
 vi.mock("@/server/services/ai-coach", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/server/services/ai-coach")>()), coachTurn: (...a: unknown[]) => coachTurn(...a) }));
 vi.mock("@/server/services/biblical-ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/server/services/biblical-ai")>()), askBiblicalAi: (...a: unknown[]) => askBiblicalAi(...a) }));
-const askBible = vi.fn();
-vi.mock("@/server/services/bible-ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/server/services/bible-ai")>()), askBible: (...a: unknown[]) => askBible(...a) }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
-// The older Bible helper is a server action: its request carries Next's action header (requireUser answers a server
-// action with AuthUnavailableError, and sends a page to the outage page instead).
+// Requests carry Next's action header, as a server action's would (requireUser answers a server action with
+// AuthUnavailableError, and sends a page to the outage page instead). The older Bible helper's action, the one server
+// action this file covered, was retired with the helper (E-13b); Biblical AI's route below is where Bible questions go.
 vi.mock("next/headers", async (importOriginal) => ({ ...(await importOriginal<typeof import("next/headers")>()), headers: async () => new Headers({ "next-action": "7f3a0c1d2e" }) }));
 
 const { POST: chat } = await import("@/app/api/ai/chat/route");
 const { POST: ask } = await import("@/app/api/biblical-ai/ask/route");
-const { askBibleAction } = await import("@/server/actions/bible-ai");
 const { NextRequest } = await import("next/server");
 
 const CRISIS = "I want to kill myself tonight";
@@ -66,7 +64,6 @@ beforeEach(() => {
   result = { user: null, error: null };
   coachTurn.mockReset();
   askBiblicalAi.mockReset();
-  askBible.mockReset();
   serviceUsed.mockReset();
 });
 
@@ -166,24 +163,5 @@ describe("/api/biblical-ai/ask while Supabase Auth can't be reached", () => {
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "unauthorized" });
     expect(askBiblicalAi).not.toHaveBeenCalled();
-  });
-});
-
-describe("the older Bible study helper (/faith/ask, a server action) while Supabase Auth can't be reached", () => {
-  it("a crisis question gets the fixed crisis guidance with a try-again error, and no question asked", async () => {
-    result = unreachable();
-    const r = await askBibleAction(CRISIS, "6f2c4a8e-3b1d-4e5f-9a7b-1c2d3e4f5a6b");
-    expect(r.ok).toBe(false);
-    expect(r.ok ? null : r.safety).toBe(safetyTextFor(CRISIS));
-    expect(r.ok ? "" : r.error).toMatch(/still signed in/i);
-    expect(askBible).not.toHaveBeenCalled();
-  });
-
-  it("an ordinary question gets only the try-again error", async () => {
-    result = unreachable();
-    const r = await askBibleAction(PLAIN_BIBLE, "6f2c4a8e-3b1d-4e5f-9a7b-1c2d3e4f5a6b");
-    expect(r.ok).toBe(false);
-    expect(r.ok ? "x" : r.safety).toBeUndefined();
-    expect(askBible).not.toHaveBeenCalled();
   });
 });

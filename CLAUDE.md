@@ -1,7 +1,7 @@
 # Narrow Gate Fitness: instructions for Claude Code
 
 A Christian fitness app: training programs and workout logging, nutrition, GPS runs, sleep and recovery, Faith (Bible
-reader, prayer journal, reading plans, a Bible study helper), an AI coach, and Pro membership. Next.js 15 (App Router,
+reader, prayer journal, reading plans, Biblical AI), an AI coach, and Pro membership. Next.js 15 (App Router,
 React 19, TypeScript) on Supabase (Postgres with row-level security, Auth, Storage), shipped to iOS and Android as a
 Capacitor 8 shell that loads the hosted site. Stripe (web) and RevenueCat (App Store / Google Play) for billing;
 Anthropic for AI.
@@ -55,7 +55,7 @@ go through `npm run test:e2e:mocked`; plain `npx playwright test` fails AI tests
 | `src/server/services` | Server logic: billing, store billing, reconcile, AI coach, workouts, accounts |
 | `src/lib/domain` | Pure domain logic (plans, GPS track, calorie budget, sleep alarm, ...): unit-test here first |
 | `src/lib/native*`, `src/lib/native/` | Capacitor bridges (location, notifications, alarm, back button, app links). Safe no-ops in a browser |
-| `src/lib/ai`, `src/lib/coach`, `src/server/coach` | AI prompts, tools, budgets; `src/server/services/bible-ai.ts` + `src/server/actions/bible-ai.ts` is the Bible study helper |
+| `src/lib/ai`, `src/lib/coach`, `src/server/coach` | AI prompts, tools, budgets. Bible questions go only through Biblical AI (`src/server/services/biblical-ai*.ts`); the older Bible study helper was retired (E-13b), and `/faith/ask` now shows only its read-only history (`src/server/services/bible-helper-history.ts`) |
 | `supabase/migrations` | Ordered SQL migrations, `YYYYMMDD000NNN_name.sql` (NNN = the next number after the highest, 112 so far) |
 | `tests/unit`, `tests/integration`, `e2e` | Vitest unit (jsdom), Vitest integration (real DB), Playwright |
 | `ios/`, `android/`, `native-shell/` | Native projects and the offline shell (offline page, bundled Bible) |

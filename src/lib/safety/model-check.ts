@@ -137,7 +137,7 @@ export function parseSafetyChecks(inputs: readonly unknown[]): SafetyCheckFindin
 }
 
 /**
- * What the Biblical AI (questions, studies and the older /faith/ask helper) does with what the check reported. Every
+ * What the Biblical AI (questions and studies) does with what the check reported. Every
  * signal that calls for help is routed, as the coach routes them (withModelCategories), not only `crisis`:
  * - self_harm or danger_from_others: the fixed crisis guidance for that kind (safetyTextFor's `found`);
  * - urgent_symptoms or pregnancy_warning: the fixed medical-emergency guidance (MEDICAL_EMERGENCY_TEXT) as well;

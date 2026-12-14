@@ -15,7 +15,7 @@
  *
  * Scripture is always retrieved whatever the areas; the areas add guidance and, for languages, original-language data.
  */
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences } from "@/lib/bible/find-references";
 import type { CategoryId } from "./config";
 import MODEL from "./routing-model.json";
 import { AREAS, routingFeatures } from "./routing-features";

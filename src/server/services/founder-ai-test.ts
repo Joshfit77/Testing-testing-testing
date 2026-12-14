@@ -57,7 +57,7 @@ export async function readFounderStatus(session: SupabaseClient | null): Promise
 
 /**
  * Decide how one AI request is routed with respect to founder testing. `assistant` is null for every feature founder
- * testing doesn't cover (weekly reports, photos, meal plans, food explanations, the older Bible helper). Never throws:
+ * testing doesn't cover (weekly reports, photos, meal plans, food explanations). Never throws:
  * anything unreadable means closed (outside the demo) or simulated (in it).
  */
 export async function founderRoute(i: { session: SupabaseClient | null; userId: string; assistant: AiAssistant | null; kind: string }): Promise<FounderRoute> {

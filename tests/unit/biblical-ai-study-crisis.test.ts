@@ -116,7 +116,7 @@ vi.mock("@/server/services/ai-live-testers", async (original) => ({ ...(await or
 vi.mock("@/server/rate-limit", () => ({ rateLimit: async () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
-vi.mock("@/server/services/bible-ai", () => ({ bibleAiBlocked: async () => blocked }));
+vi.mock("@/server/services/biblical-ai-gate", () => ({ bibleAiBlocked: async () => blocked }));
 // The shared availability rule (memberAiAvailability: tests/unit/ai-release.test.ts), as a stand-in.
 vi.mock("@/server/ai-release", () => ({
   memberAiAvailability: async () => ({ coach: switches.aiAvailable, biblical: switches.aiAvailable && switches.biblical, bibleHelper: switches.aiAvailable }),

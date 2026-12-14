@@ -88,7 +88,8 @@ under Train; My Progress, the AI Coach and Friends sit under You.
 - **Narrow Gate Biblical AI** (flag `biblical_ai`, off; its pages return 404 while off): a Scripture study assistant at
   `/faith/biblical-ai` with BSB retrieval (lexical, reference, topic and original-language search, a passage planner),
   deterministic BSB quotation checks and repair, a safety check and crisis handling, saved answers and study plans.
-  Framework, readiness gates and evaluations: `docs/biblical-ai/`. The earlier AI Bible helper at `/faith/ask` is Pro.
+  Framework, readiness gates and evaluations: `docs/biblical-ai/`. The earlier AI Bible helper was retired (E-13b): `/faith/ask` sends
+  questions on to Biblical AI and keeps a member's earlier helper conversations readable.
 - **Friends and accountability** (flags `friends_challenges` and `accountability_partners`, both off).
 - **Subscriptions**: Free and Pro All Access ($24.99/month or $149.99/year); legacy Plus ($11.99/month, no AI) is kept
   only for existing subscribers. Pro prices are fixed in code (`APPROVED_PRO_PRICE_CENTS`). Web: Stripe Checkout, Billing

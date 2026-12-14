@@ -1,15 +1,12 @@
-import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
-import { completeOnboarding, grantPlan, serviceRest, signUpAndConfirm, uniqueEmail, userIdFor } from "./helpers";
+import { completeOnboarding, grantPlan, seedRows, serviceRest, signUpAndConfirm, uniqueEmail, userIdFor } from "./helpers";
 
 /**
  * The discipleship features end to end, on a Free account: choosing a reading journey (daily load shown first, the
  * rule acknowledged), the two required daily check-ins, an automatic restart after a missed prayer, the optional
- * goals tracked separately, Scripture memory, a guided study, the prayer journal's new kinds, and the Bible study
- * helper against a local stand-in for the AI API (the app server runs with ANTHROPIC_BASE_URL pointing at
- * E2E_ANTHROPIC_MOCK_PORT, the same port coach.spec.ts uses; 4777 when unset).
+ * goals tracked separately, Scripture memory, a guided study, the prayer journal's new kinds, and the retired Bible
+ * study helper's read-only history (questions now go to Biblical AI; see biblical-ai e2e coverage).
  */
-const BIBLE_MOCK_PORT = Number(process.env.E2E_ANTHROPIC_MOCK_PORT ?? 4777);
 const RULE = "If you miss your daily Bible reading or prayer, your current journey restarts at Day 1. Your previous reading history and notes will still be saved.";
 
 test.describe("Faith discipleship", () => {
@@ -137,70 +134,38 @@ test.describe("Faith discipleship", () => {
     await expect(page.getByRole("link", { name: /For my brother's new job/ })).toBeVisible();
   });
 
-  test("the Bible study helper answers from the BSB, shows the passages, and marks references that don't exist", async ({ page }) => {
-    let mock: Server | null = null;
-    const seen: string[] = [];
-    try {
-      mock = createServer((req, res) => {
-        let body = "";
-        req.on("data", (c) => (body += c));
-        req.on("end", () => {
-          seen.push(body);
-          res.setHeader("content-type", "application/json");
-          res.end(
-            JSON.stringify({
-              id: "msg_bible_e2e",
-              type: "message",
-              role: "assistant",
-              model: "claude-haiku-5-5",
-              content: [{ type: "text", text: "John 3:16 says God gave His one and only Son. Compare Psalm 151:2. What does this show you about God's love?" }],
-              stop_reason: "end_turn",
-              stop_sequence: null,
-              usage: { input_tokens: 900, output_tokens: 60 },
-            }),
-          );
-        });
-      });
-      await new Promise<void>((resolve, reject) => {
-        mock!.once("error", reject);
-        mock!.listen(BIBLE_MOCK_PORT, "127.0.0.1", () => resolve());
-      });
-    } catch {
-      test.skip(true, `port ${BIBLE_MOCK_PORT} is in use (another AI mock is running)`);
-    }
-    try {
-      const askEmail = uniqueEmail("ask");
-      await signUpAndConfirm(page, askEmail);
-      await completeOnboarding(page);
-      // Free has no generative AI: the helper is Pro, while reading the Bible stays free.
-      await page.goto("/faith/ask");
-      await expect(page.getByTestId("bible-ask-pro")).toBeVisible();
-      await expect(page.getByLabel("Your question")).toHaveCount(0);
-      await grantPlan(askEmail, "pro");
-      await page.reload();
-      await expect(page.getByText(/This is an AI, not a pastor/)).toBeVisible();
-      // Nothing is sent to the AI provider until the member allows it: no question box before consent.
-      await expect(page.getByText("40 questions left today")).toHaveCount(0);
-      await page.getByRole("button", { name: "Allow and continue" }).click();
-      await expect(page.getByText("40 questions left today")).toBeVisible();
-      await page.getByLabel("Your question").fill("What does John 3:16 mean?");
-      await page.getByRole("button", { name: "Ask" }).click();
-      const answer = page.getByRole("list", { name: "Conversation" }).getByRole("listitem").last();
-      await expect(answer).toContainText("John 3:16 says God gave His one and only Son.");
-      await expect(answer).toContainText("Psalm 151:2 [reference not found in the BSB]");
-      await expect(answer).toContainText("Passages cited · BSB");
-      await expect(answer).toContainText("For God so loved the world that He gave His one and only Son");
-      await expect(page.getByText("39 questions left today")).toBeVisible();
-      // What the AI received: the question and verified passages; no journal, no account details.
-      const sent = JSON.parse(seen.at(-1)!) as { system: string; messages: { content: string }[] };
-      expect(sent.system).toMatch(/Bible study helper/);
-      expect(sent.messages.at(-1)!.content).toContain("John 3:16: For God so loved the world");
-      expect(JSON.stringify(sent)).not.toMatch(/@example|journal/i);
-      // History survives a reload and can be deleted.
-      await page.reload();
-      await expect(page.getByText("John 3:16 says God gave His one and only Son.")).toBeVisible();
-    } finally {
-      await new Promise((r) => mock?.close(r));
-    }
+  test("the retired Bible study helper keeps a member's history readable, answers nothing, and sends questions to Biblical AI", async ({ page }) => {
+    const email = uniqueEmail("ask");
+    await signUpAndConfirm(page, email);
+    await completeOnboarding(page);
+    await grantPlan(email, "pro");
+    // History saved before the helper was retired (it can no longer write any).
+    const thread = crypto.randomUUID();
+    await seedRows(email, "bible_ai_messages", [
+      { thread_id: thread, role: "user", content: "What does John 3:16 mean?", citations: [], created_at: "2026-11-01T10:00:00Z" },
+      { thread_id: thread, role: "assistant", content: "John 3:16 says God gave His one and only Son.", citations: ["John 3:16"], created_at: "2026-11-01T10:00:05Z" },
+    ]);
+
+    await page.goto("/faith");
+    await page.getByRole("link", { name: /Bible helper history/ }).click();
+    await page.waitForURL(/\/faith\/ask$/);
+    const history = page.getByTestId("bible-helper-history");
+    await expect(history).toContainText("What does John 3:16 mean?");
+    await expect(history).toContainText("John 3:16 says God gave His one and only Son.");
+    await expect(history).toContainText("Passages cited · BSB");
+    await expect(history).toContainText("For God so loved the world that He gave His one and only Son");
+    // Read-only: no question box, and the crisis help link is always there.
+    await expect(page.locator("textarea")).toHaveCount(0);
+    await expect(page.getByLabel("Your question")).toHaveCount(0);
+    await expect(page.getByTestId("crisis-help-link")).toBeVisible();
+    // Either the way on to Biblical AI, or (while it is closed) the shared unavailable state: never the old helper.
+    await expect(page.getByTestId("bible-helper-moved").or(page.getByTestId("bible-helper-unavailable"))).toBeVisible();
+
+    // The member can still delete it all.
+    await page.getByRole("button", { name: "Delete history" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByTestId("bible-helper-history")).toHaveCount(0);
+    await page.goto("/faith");
+    await expect(page.getByRole("link", { name: /Bible helper history/ })).toHaveCount(0);
   });
 });

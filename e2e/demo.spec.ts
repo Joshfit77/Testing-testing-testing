@@ -349,7 +349,7 @@ test.describe("demo flows", () => {
     await expect(page.getByTestId("group-tools").locator('a[href^="/nutrition/photo"]')).toHaveCount(0);
   });
 
-  test("simulated AI screens say so: label photo, Bible questions", async ({ page }) => {
+  test("simulated AI screens say so: label photo; the retired Bible helper answers nothing", async ({ page }) => {
     test.setTimeout(120_000);
     await enterDemo(page);
     await page.goto("/nutrition/label");
@@ -360,8 +360,12 @@ test.describe("demo flows", () => {
     await page.getByTestId("label-check").click();
     await expect(page.getByTestId("label-allergens")).toContainText(/soy|Soy/);
 
+    // The older Bible study helper was retired: its address answers nothing (no question box) and, where Biblical AI
+    // is open, goes straight on to it. Bible questions in the preview are covered by the Biblical AI test below.
     await page.goto("/faith/ask");
-    await expect(page.getByTestId("demo-note-bibleAsk")).toBeVisible();
+    await expect(page.locator("main").first()).toBeVisible();
+    await expect(page.getByLabel("Your question")).toHaveCount(0);
+    if (!/\/faith\/biblical-ai/.test(page.url())) await expect(page.getByTestId("bible-helper-unavailable").or(page.getByTestId("bible-helper-moved"))).toBeVisible();
   });
 
   test("a workout can be logged and saved", async ({ page }) => {

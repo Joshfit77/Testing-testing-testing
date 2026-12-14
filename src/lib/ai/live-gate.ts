@@ -14,12 +14,11 @@
 export const REAL_PROVIDER_URL = "https://api.anthropic.com";
 
 /** The member-facing AI assistants, each with its own unavailable state (src/server/ai-release.ts, memberAiAvailability). */
-export type AiAssistant = "coach" | "biblical" | "bible_helper";
+export type AiAssistant = "coach" | "biblical";
 
 const ASSISTANT_NAMES: Record<AiAssistant, string> = {
   coach: "The AI Coach",
   biblical: "Biblical AI",
-  bible_helper: "The Bible study helper",
 };
 
 /**

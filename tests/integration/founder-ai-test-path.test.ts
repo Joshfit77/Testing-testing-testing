@@ -154,12 +154,10 @@ describe.skipIf(!available)("founder live AI testing through the app", async () 
     expect(api.requests.length).toBe(before);
   });
 
-  it("the older Bible study helper stays closed, even for the approved founder", async () => {
-    const { askBible } = await import("@/server/services/bible-ai");
+  it("the older Bible study helper is retired: no answering path is left to reach, for the founder or anyone (E-13b)", async () => {
     const before = api.requests.length;
-    const r = await askBible(founder.id, "pro", "What does John 3:16 say?", crypto.randomUUID());
-    expect(r.ok).toBe(false);
-    expect(r.ok ? null : r.code).toBe("unavailable");
+    await expect(import(/* @vite-ignore */ ["@/server/services", "bible-ai"].join("/"))).rejects.toThrow();
+    expect(Object.keys(await import("@/server/actions/bible-helper-history"))).toEqual(["clearBibleAiHistoryAction"]);
     expect(api.requests.length).toBe(before);
   });
 

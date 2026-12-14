@@ -57,8 +57,8 @@ export function untrustedRule(tags: readonly UntrustedTag[]): string {
 }
 
 /*
- * Neutralising block tags in text placed inside a prompt whose blocks the model must be able to trust (the Biblical AI
- * and the Bible study helper). Unlike `withoutBlockTags`, ordinary text is left exactly as written: "is 3 < 5", Hebrew
+ * Neutralising block tags in text placed inside a prompt whose blocks the model must be able to trust (the Biblical
+ * AI). Unlike `withoutBlockTags`, ordinary text is left exactly as written: "is 3 < 5", Hebrew
  * and Greek with their points and accents, French quotation marks. Only a spelling a model could read as one of the
  * given tags is changed, and only its brackets: each bracket becomes a square bracket, so "</question>" reads
  * "[/question]" and «Scripture alone» reads "[Scripture alone]". Invisible formatting characters (Unicode category Cf,

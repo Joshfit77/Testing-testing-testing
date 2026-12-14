@@ -100,7 +100,7 @@ hidden or switchable features to be disclosed. State of the switches the notes a
 
 | Feature | Switch | State the notes assume at submission |
 |---|---|---|
-| AI Coach, AI plans, AI meal plans, nutrition-label reading, "Ask AI about this food", the older Bible study helper | `ai_coach` kill switch plus the founder-only live-AI rule | Off |
+| AI Coach, AI plans, AI meal plans, nutrition-label reading, "Ask AI about this food" (the older Bible study helper was retired; it answers nothing) | `ai_coach` kill switch plus the founder-only live-AI rule | Off |
 | Biblical AI | `biblical_ai` plus the same rule | Off |
 | Meal photo | `meal_photo` (strict) | Off |
 | Friends & Challenges | `friends_challenges` (strict) | Off |

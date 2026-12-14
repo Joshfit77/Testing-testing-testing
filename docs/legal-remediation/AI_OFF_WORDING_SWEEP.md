@@ -60,6 +60,10 @@ or with the local stand-in) and stay hidden while it is off.
 
 ## 4. `/faith/ask` (the older Bible study helper): route kept, links hidden, requests fail closed
 
+**Superseded 2026-12-14:** the helper was retired (DECISIONS.md, E-13b). It answers nothing; `/faith/ask` sends a
+question or passage on to Biblical AI and shows a member's earlier helper conversations read-only. The text below is
+kept as the record of this sweep.
+
 The route was not removed (removal needs separate approval). How it fails closed while AI is off:
 
 1. **Links:** the Faith screen's "Ask" tile now needs the coach release (section 3). The other link, in Search

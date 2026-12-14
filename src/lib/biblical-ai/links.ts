@@ -6,7 +6,7 @@
  * site or page), so a crafted link can't redirect anywhere else.
  */
 import { bookById } from "@/lib/bible/books";
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences } from "@/lib/bible/find-references";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import type { Depth } from "./config";
 

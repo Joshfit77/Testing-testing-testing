@@ -45,8 +45,9 @@ export const FEATURES = [
   "sleep_ai_coaching",
   // Weekly progress report (training, nutrition, running, sleep, body weight) every Sunday.
   "weekly_reports",
-  // The AI Bible study helper (Pro since 2026-11-13: Free has no generative AI; reading, prayer, journeys and the
-  // 40-day challenge stay free).
+  // AI Bible study (Pro since 2026-11-13: Free has no generative AI; reading, prayer, journeys and the 40-day
+  // challenge stay free). The older helper that first carried this row was retired (E-13b); Biblical AI is the
+  // AI Bible study now.
   "ai_bible_study",
 ] as const;
 export type Feature = (typeof FEATURES)[number];

@@ -29,8 +29,8 @@ merged with the founder's approval on 10 December. Its tree is identical to the 
    - The coach put the urgent notice first in 17 of 20 urgent messages.
    - The fixes since then are unmeasured live. The final evaluation (Stage F) is built and rehearsed but **not run**;
      it needs the founder's approval ($17.90 expected, $19.80 at most).
-   - A third AI path, the older Bible "Ask" helper, has weaker safety than the two assistants and has never been
-     evaluated (KI-04).
+   - A third AI path, the older Bible "Ask" helper, had weaker safety than the two assistants; it was retired on 14
+     December 2026 and its questions now go to Biblical AI (KI-04, closed).
 4. **The shortest route to a paid launch is with AI off.** That is estimated at about 8.5 to 12.5 engineer-weeks plus
    external reviews ([PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md) §4). Public AI needs Stage F, further fixes
    and professional review on top.

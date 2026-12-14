@@ -9,7 +9,7 @@ import { setAiDataConsentAction } from "@/server/actions/profile";
 
 /**
  * Asks before any AI feature sends anything to the AI provider (App Store guideline 5.1.2(i)). One permission
- * (profiles.ai_data_consent_at) covers the AI Coach, Biblical AI and the older Bible questions, AI meal plans, meal-photo
+ * (profiles.ai_data_consent_at) covers the AI Coach, Biblical AI (Bible questions and studies), AI meal plans, meal-photo
  * and label checks, "Ask AI about this food" and the written part of weekly reports, so the card names every one of them
  * wherever it is shown. The list matches what `src/server/coach/snapshot.ts`, the coach tools and the Biblical AI service
  * read; keep them in step. WORDING PENDING OWNER AND COUNSEL APPROVAL.

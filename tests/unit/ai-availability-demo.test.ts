@@ -34,7 +34,7 @@ describe("demo preview", () => {
     expect(isAiConfigured()).toBe(true);
   });
 
-  it("the coach and Biblical AI stay available (simulated answers); only the older /faith/ask helper is not", async () => {
-    expect(await memberAiAvailability("demo-member")).toEqual({ coach: true, biblical: true, bibleHelper: false });
+  it("the coach and Biblical AI stay available (simulated answers)", async () => {
+    expect(await memberAiAvailability("demo-member")).toEqual({ coach: true, biblical: true });
   });
 });

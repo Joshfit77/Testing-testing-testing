@@ -50,51 +50,51 @@ describe("memberAiRelease", () => {
 
 /*
  * Phase 8 owner instruction: the AI screens decide between their assistant and the shared unavailable state (no Pro
- * offer) from one rule, memberAiAvailability: the release above, an AI provider on the server, and for the older Bible
- * study helper (/faith/ask) not the demo, where it refuses every question.
+ * offer) from one rule, memberAiAvailability: the release above and an AI provider on the server. (The older Bible
+ * study helper at /faith/ask, which also closed in the demo, was retired: E-13b.)
  */
 describe("memberAiAvailability", () => {
   beforeEach(() => Object.assign(sw, { killSwitch: true, liveOpen: true, biblicalFlag: true, configured: true, demo: false, founder: "none" }));
 
   it("available only when released and the server has an AI provider", async () => {
-    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true, bibleHelper: true });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true });
     sw.configured = false;
-    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false, bibleHelper: false });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false });
   });
 
   it("the kill switch, the live-AI rule or an unreadable switch makes every assistant unavailable", async () => {
     sw.killSwitch = false;
-    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false, bibleHelper: false });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false });
     sw.killSwitch = true;
     sw.liveOpen = false;
-    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false, bibleHelper: false });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false });
     sw.liveOpen = new Error("tester list unreadable");
-    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false, bibleHelper: false });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: false, biblical: false });
   });
 
   it("the Biblical AI flag closes Biblical AI only", async () => {
     sw.biblicalFlag = false;
-    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: false, bibleHelper: true });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: false });
   });
 
-  it("the demo keeps the coach and Biblical AI (simulated answers) and closes only the older helper", async () => {
+  it("the demo keeps the coach and Biblical AI (simulated answers)", async () => {
     sw.demo = true;
-    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true, bibleHelper: false });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true });
   });
 });
 
 /*
  * Founder live testing (migration 134): the approved founder's own account sees the coach and Biblical AI while the
- * public switches (`ai_coach_public`, `biblical_ai`) stay off. Nothing else opens: not the older helper, not the kill
+ * public switches (`ai_coach_public`, `biblical_ai`) stay off. Nothing else opens: not the kill
  * switch off, not a route the database refused or couldn't read.
  */
 describe("founder live testing on the AI screens", () => {
   beforeEach(() => Object.assign(sw, { killSwitch: true, liveOpen: false, biblicalFlag: false, configured: true, demo: false, founder: "none" }));
 
-  it("the approved founder sees the coach and Biblical AI without the public switches, and not the older helper", async () => {
+  it("the approved founder sees the coach and Biblical AI without the public switches", async () => {
     sw.founder = "founder";
     expect(await memberAiRelease("u1")).toEqual({ coach: true, biblical: true, founderOnly: true });
-    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true, bibleHelper: false });
+    expect(await memberAiAvailability("u1")).toEqual({ coach: true, biblical: true });
   });
 
   it("refused, unread, or the kill switch off: nothing opens", async () => {

@@ -92,7 +92,7 @@ route to a paid launch, and it removes the largest risk. Whether the founder wan
 | ID | Blocker | Evidence | Effort |
 |---|---|---|---|
 | R-27 | Stage F run with the founder's approval ($17.90 expected, $19.80 at most) and its targets met. Neither assistant meets its targets on independent cases today. | KI-03, [AI_SYSTEMS.md](./AI_SYSTEMS.md) | run: 1 day; fixes: unknown until the results |
-| R-28 | The older Bible "Ask" helper removed, or given the model safety check | KI-04 | 1 day |
+| R-28 | ~~The older Bible "Ask" helper removed, or given the model safety check~~ Done 14 December 2026: retired, questions go to Biblical AI | KI-04 | done |
 | R-29 | The Free plan's Biblical AI allowance decided and made consistent | KI-05 | 0.5 day after the decision |
 | R-30 | A per-request cost ceiling for Biblical AI | KI-07 | 1 day |
 | R-31 | The app-wide AI budget set for the expected membership: scaled mode and a hard cap | KI-06 | 0.5 day plus a founder decision |

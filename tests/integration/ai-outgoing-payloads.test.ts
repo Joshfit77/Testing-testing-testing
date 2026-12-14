@@ -6,8 +6,8 @@ import { clearAiSpend, createTestUser, deleteTestUser, exerciseIds, grantPlan, s
 
 /**
  * What actually leaves the server for the AI provider (launch closure pass, 2026-11-17). Every AI entry point that can
- * run in-process is driven through its real server code (the chat and photo routes as a native client calls them, the
- * Bible, meal-plan and "Ask AI about this food" server actions, and the weekly report as the scheduled job calls it),
+ * run in-process is driven through its real server code (the chat, Biblical AI and photo routes as a native client calls
+ * them, the meal-plan and "Ask AI about this food" server actions, and the weekly report as the scheduled job calls it),
  * with a local stand-in for the Messages API that records each request body. Two synthetic members carry distinctive
  * markers in every sensitive table; the assertions are made on JSON.stringify of the captured bodies (system prompt,
  * messages, tool results), never on what the app intended to send.
@@ -91,7 +91,6 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
   const { ensureWeeklyReport } = await import("@/server/services/weekly-reports");
   const { latestDuePeriod } = await import("@/lib/domain/weekly-report");
   const { sealMemory } = await import("@/server/crypto/memory-crypto");
-  const { askBibleAction } = await import("@/server/actions/bible-ai");
   const { draftAiMealPlanAction } = await import("@/server/actions/ai-meal-plan");
   const { explainProductAction } = await import("@/server/actions/food-quality");
   const { setAiDataConsentAction } = await import("@/server/actions/profile");
@@ -100,8 +99,9 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
   let A: TestUser;
   let B: TestUser;
   let F: TestUser; // Free plan, every consent given
-  let bThread: string;
   let bConversation: string;
+  /** B's own Biblical AI conversation. */
+  let bBiblical: string;
   const period = latestDuePeriod(new Date(), "UTC");
   const dayIso = (back: number) => new Date(Date.now() - back * DAY).toISOString().slice(0, 10);
 
@@ -154,6 +154,15 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
   const ask = (u: TestUser, message: string, conversationId: string | null = null, mode: "chat" | "plan" = "chat") => chat(u, { conversationId, message, mode });
+  /**
+   * A Bible question, to Biblical AI's route (the older Bible helper's action, which this file drove before, was retired:
+   * E-13b). Deep by default: Pro only, so the Free member is refused for the plan, as the older helper refused them.
+   */
+  const bible = async (u: TestUser, question: string, conversationId: string | null = null, depth: "quick" | "deep" = "deep") => {
+    const { POST } = await import("@/app/api/biblical-ai/ask/route");
+    const res = await POST(new NextRequest("http://localhost:3000/api/biblical-ai/ask", { method: "POST", headers: { authorization: `Bearer ${await token(u)}`, "content-type": "application/json" }, body: JSON.stringify({ question, depth, requestId: crypto.randomUUID(), conversationId }) }));
+    return (await res.json()) as Record<string, unknown>;
+  };
   const photo = async (route: "food-photo" | "label-photo", u: TestUser, notes = "") => {
     const { POST } = route === "food-photo" ? await import("@/app/api/ai/food-photo/route") : await import("@/app/api/ai/label-photo/route");
     const form = new FormData();
@@ -180,7 +189,7 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     out.chat = await ask(u, "How is my training going?");
     out.plan = await ask(u, "Write me a 4-week plan", null, "plan");
     out.weekly = (await weekly(u)).analysis_source;
-    out.bible = await as(u, () => askBibleAction("What does John 3:16 mean?", crypto.randomUUID()));
+    out.bible = await bible(u, "What does John 3:16 mean?");
     out.foodPhoto = await photo("food-photo", u, "with honey");
     out.labelPhoto = await photo("label-photo", u);
     out.explain = await as(u, () => explainProductAction("3017620422003", "goals"));
@@ -261,10 +270,13 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     };
     const recalled = await conv("Deadlifts", false, `ZQX-${P}-RECALL how do I deadlift`);
     await conv("Private", true, `ZQX-${P}-FORGET something I asked not to keep`);
-    // An earlier Bible-helper thread.
-    const thread = crypto.randomUUID();
-    ok(await svc.from("bible_ai_messages").insert([{ user_id: u.id, thread_id: thread, role: "user", content: `ZQX-${P}-BIBLE my earlier question`, citations: [] }]));
-    return { thread, conversation: recalled };
+    // An earlier thread with the retired older Bible helper (kept, read-only): never sent anywhere.
+    ok(await svc.from("bible_ai_messages").insert([{ user_id: u.id, thread_id: crypto.randomUUID(), role: "user", content: `ZQX-${P}-BIBLE my earlier question`, citations: [] }]));
+    // An earlier Biblical AI conversation.
+    const { data: biblical, error: biblicalError } = await svc.from("biblical_ai_conversations").insert({ user_id: u.id, title: "Psalms", category: "scripture" }).select("id").single();
+    if (biblicalError) throw biblicalError;
+    ok(await svc.from("biblical_ai_messages").insert({ conversation_id: biblical.id, user_id: u.id, role: "user", content: `ZQX-${P}-BIBLICAL my earlier question` }));
+    return { biblical: biblical.id as string, conversation: recalled };
   };
   const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
   const setProfile = async (u: TestUser, values: Record<string, unknown>) => {
@@ -273,6 +285,7 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
   };
 
   let restoreFlag: () => Promise<void>;
+  let restoreBiblicalFlag: () => Promise<void>;
   let restoreBudgets: (() => Promise<void>) | undefined;
 
   beforeAll(async () => {
@@ -283,11 +296,13 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     await clearAiSpend();
     // Meal photo is behind its own flag, off by default (migration 102): on here, so its request is one of those checked.
     restoreFlag = await setFeatureFlag("meal_photo", true);
+    // Biblical AI too (its own flag, off by default), so its route is one of the entry points checked.
+    restoreBiblicalFlag = await setFeatureFlag("biblical_ai", true);
     [A, B, F] = await Promise.all([createTestUser("aipay-a"), createTestUser("aipay-b"), createTestUser("aipay-free")]);
     await Promise.all([grantPlan(A, "pro"), grantPlan(B, "pro")]);
     await seed(A, "A", { imported: 18437, manual: 4321 });
     const b = await seed(B, "B", { imported: 27913, manual: 6543 });
-    bThread = b.thread;
+    bBiblical = b.biblical;
     bConversation = b.conversation;
     const now = new Date().toISOString();
     // B has allowed everything, including the health permission: none of it may ever show up in A's requests.
@@ -304,6 +319,7 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     await api.close();
     vi.unstubAllEnvs();
     await restoreFlag?.();
+    await restoreBiblicalFlag?.();
     await restoreBudgets?.();
   });
 
@@ -432,22 +448,24 @@ describe.skipIf(!available)("what reaches the AI provider: captured request bodi
     }
   });
 
-  it("cross-account: A can't continue B's conversation or read B's Bible thread into a request", async () => {
+  it("cross-account: A can't continue B's conversation or B's Biblical AI conversation, and nothing of B's is sent", async () => {
     const conv = await sentDuring(() => ask(A, "Continue", bConversation));
     expect(conv.result).toMatchObject({ status: 404, body: { error: "not_found" } });
     expect(conv.bodies).toHaveLength(0);
-    const bible = await sentDuring(() => as(A, () => askBibleAction("What does Psalm 23 say about rest?", bThread)));
-    expect(bible.result).toMatchObject({ ok: true });
-    expect(bible.bodies).toHaveLength(1);
-    expectNone(bible.text, ["ZQX-B", "ZQX-"]);
-    expectAll(bible.text, ["Psalm 23 say about rest"]);
+    const theirs = await sentDuring(() => bible(A, "What does Psalm 23 say about rest?", bBiblical, "quick"));
+    expect(theirs.result).toMatchObject({ ok: false, code: "not_found" });
+    expect(theirs.bodies).toHaveLength(0);
+    // Asked in a conversation of A's own instead: the question reaches the provider, nothing of B's does.
+    const own = await sentDuring(() => bible(A, "What does Psalm 23 say about rest?", null, "quick"));
+    expect(own.bodies.length).toBeGreaterThan(0);
+    expectNone(own.text, ["ZQX-B", "ZQX-"]);
+    expectAll(own.text, ["Psalm 23 say about rest"]);
   });
 
-  it("Bible helper: the question, its own thread and Bible text only; never the journal or any other record", async () => {
-    const { result, bodies, text } = await sentDuring(() => as(A, () => askBibleAction("What does John 3:16 mean?", crypto.randomUUID())));
-    expect(result).toMatchObject({ ok: true });
-    expect(bodies).toHaveLength(1);
-    expectNone(text, ["ZQX-", A.email]);
+  it("Biblical AI: the question and Bible text only; never the journal, the older helper's history or any other record", async () => {
+    const { bodies, text } = await sentDuring(() => bible(A, "What does John 3:16 mean?", null, "quick"));
+    expect(bodies.length).toBeGreaterThan(0);
+    expectNone(text, ["ZQX-", "ZQX-A-BIBLE", A.email]);
   });
 
   it("food photo and label photo: the re-encoded image and the member's note only; separate photo consent required", async () => {

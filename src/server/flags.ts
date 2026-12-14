@@ -39,7 +39,7 @@ export const getFlags = cache(async (): Promise<Record<string, boolean>> => (awa
 
 /**
  * Kill switches that must fail closed. Every AI feature (coach chat, plan generation, meal plans, food photos, label
- * and product explanations, the weekly report and the Bible study helper) passes one of these. When the flags can't be
+ * and product explanations, the weekly report and Biblical AI) passes one of these. When the flags can't be
  * read, the owner can't be sure a switched-off AI is still off, so these count as off until the read works again. A
  * flag row that is simply missing still counts as on, as before, so a fresh database keeps working.
  */

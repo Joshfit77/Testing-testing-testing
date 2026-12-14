@@ -10,8 +10,9 @@ import { approve, founderTestState, sql } from "./founder-ai-test-helpers";
  *
  * Every AI entry point a member can reach is driven through its real server code, the way the app calls it: the coach
  * chat and plan route, the Biblical AI route and study action, the meal and label photo routes, the meal-plan and
- * "Ask AI about this food" actions, the older Bible helper action and the weekly report (as the scheduled job makes
- * it). The provider is a local stand-in that records every request; AI_LIVE_GATE=enforce makes the server apply the
+ * "Ask AI about this food" actions and the weekly report (as the scheduled job makes it). The older Bible helper's
+ * action was one of them until the helper was retired (E-13b): it has no answering entry point left, and Bible questions
+ * go to Biblical AI's route and study action, both listed below. The provider is a local stand-in that records every request; AI_LIVE_GATE=enforce makes the server apply the
  * founder-only rule exactly as it would for the real provider. Nothing here can reach a real provider.
  *
  * Each refusal is paired with a positive control, so a refusal is shown to come from the live-AI rule and not from some
@@ -68,7 +69,6 @@ describe.skipIf(!available)("section 26: a member cannot switch on live AI at an
   const svc = serviceClient();
   const { ensureWeeklyReport } = await import("@/server/services/weekly-reports");
   const { latestDuePeriod } = await import("@/lib/domain/weekly-report");
-  const { askBibleAction } = await import("@/server/actions/bible-ai");
   const { draftAiMealPlanAction } = await import("@/server/actions/ai-meal-plan");
   const { explainProductAction } = await import("@/server/actions/food-quality");
   const { generateStudyAction } = await import("@/server/actions/biblical-ai");
@@ -116,7 +116,6 @@ describe.skipIf(!available)("section 26: a member cannot switch on live AI at an
     "coach, app's automatic mode (route)": async (u) => post("ai/chat", await token(u), { conversationId: null, message: "Build me a 3 day program", mode: "auto" }),
     "Biblical AI question (route)": async (u) => post("biblical-ai/ask", await token(u), { question: "What does John 3:16 teach about God's love?", depth: "quick", requestId: crypto.randomUUID() }),
     "Biblical AI study (action)": (u) => as(u, () => generateStudyAction({ topic: "Learning to pray", days: 7, requestId: crypto.randomUUID() })),
-    "Bible helper (action)": (u) => as(u, () => askBibleAction("What does John 3:16 mean?", crypto.randomUUID())),
     "meal photo (route)": (u) => photo("food-photo", u),
     "label photo (route)": (u) => photo("label-photo", u),
     "Ask AI about this food (action)": (u) => as(u, () => explainProductAction("3017620422003", "goals")),

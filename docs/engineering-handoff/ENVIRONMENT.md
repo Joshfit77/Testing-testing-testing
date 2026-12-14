@@ -17,7 +17,6 @@ Local development needs only the local Supabase values written by `npx supabase 
 | `ANTHROPIC_API_KEY` | Secret (server only) | yes | `scripts/ai-eval/fitness-eval.ts`, `scripts/ai-eval/run.ts` |
 | `ANTHROPIC_BASE_URL` | Server setting | yes | `scripts/ai-eval/fitness-eval.ts`, `scripts/ai-eval/run-proxy.ts` |
 | `AUTH_RATE_LIMIT_SCALE` | Secret (server only) | yes | (scripts or config only) |
-| `BIBLE_AI_MODEL` | Server setting | yes | `server/services/bible-ai.ts` |
 | `COACH_MODEL_FAST` | Server setting | yes | (scripts or config only) |
 | `COACH_MODEL_SMART` | Server setting | yes | (scripts or config only) |
 | `CRON_SECRET` | Secret (server only) | yes | `scripts/ops/activation-check.mjs`, `server/env.ts` |

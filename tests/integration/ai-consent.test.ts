@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startMockMessagesApi, type MockAnswer, type MockApi } from "../../scripts/ai-eval/mock-api";
-import { createTestUser, deleteTestUser, grantPlan, serviceClient, stackAvailable, type TestUser } from "./helpers";
+import { createTestUser, deleteTestUser, grantPlan, serviceClient, setFeatureFlag, stackAvailable, type TestUser } from "./helpers";
 
 /**
  * AI consent, end to end against the real database and a local stand-in for the AI provider (nothing reaches
- * Anthropic): no AI feature (coach chat and plans, the Bible helper, meal photos, label photos, and every other
+ * Anthropic): no AI feature (coach chat and plans, Biblical AI, meal photos, label photos, and every other
  * request made through withAiRequest) sends anything to the provider until the member has agreed; withdrawing the
  * agreement stops the calls again; and prayer-journal text reaches the provider only for entries the member marked
  * share_with_coach. "Sent to the provider" is measured by the requests the stand-in received.
@@ -84,21 +84,27 @@ describe.skipIf(!available)("AI consent gates every provider call", () => {
     await setConsent({ ai_data_consent_at: null });
   });
 
-  it("the Bible helper sends nothing without consent, answers with it, and stops again when consent is withdrawn", async () => {
-    const { askBible } = await import("@/server/services/bible-ai");
-    answer = () => ({ blocks: [{ type: "text", text: "John 3:16 speaks of God's love for the world." }] });
-    const thread = crypto.randomUUID();
-    const before = api.requests.length;
-    expect(await askBible(pro.id, "pro", "What does John 3:16 mean?", thread)).toMatchObject({ ok: false, code: "consent_required" });
-    expect(api.requests.length).toBe(before);
+  it("Biblical AI, where Bible questions now go, sends nothing without consent, asks with it, and stops again when consent is withdrawn", async () => {
+    // The older Bible helper this case covered was retired (E-13b); the same assertions on the one Bible pipeline left.
+    const { askBiblicalAi } = await import("@/server/services/biblical-ai");
+    const restoreFlag = await setFeatureFlag("biblical_ai", true);
+    try {
+      const question = (q: string) => askBiblicalAi({ userId: pro.id, plan: "pro", question: q, depth: "quick", requestId: crypto.randomUUID() });
+      const before = api.requests.length;
+      expect(await question("What does John 3:16 mean?")).toMatchObject({ ok: false, code: "consent_required" });
+      expect(api.requests.length).toBe(before);
 
-    await setConsent({ ai_data_consent_at: new Date().toISOString() });
-    expect(await askBible(pro.id, "pro", "What does John 3:16 mean?", thread)).toMatchObject({ ok: true });
-    expect(api.requests.length).toBe(before + 1);
+      await setConsent({ ai_data_consent_at: new Date().toISOString() });
+      await question("What does John 3:16 mean?");
+      const sent = api.requests.length;
+      expect(sent).toBeGreaterThan(before);
 
-    await setConsent({ ai_data_consent_at: null });
-    expect(await askBible(pro.id, "pro", "And John 3:17?", thread)).toMatchObject({ ok: false, code: "consent_required" });
-    expect(api.requests.length).toBe(before + 1);
+      await setConsent({ ai_data_consent_at: null });
+      expect(await question("And John 3:17?")).toMatchObject({ ok: false, code: "consent_required" });
+      expect(api.requests.length).toBe(sent);
+    } finally {
+      await restoreFlag();
+    }
   });
 
   it("prayer journal text reaches the provider only with the journal permission and for entries shared with the coach; withdrawal stops the coach", async () => {

@@ -163,8 +163,7 @@ Apple at 30%. Apple's Small Business rate stops applying from about 9,000 paying
 Gaps recorded in the docs (open): no enforced per-request ceiling for Biblical AI; no daily limit on billed failures
 given back to members (`ECONOMICS.md` 8.2); limits act on holds, so a month can end above the budget by what at most
 two running requests cost beyond their holds (`ECONOMICS-UPDATE-2026-12-09.md` section 2). The legacy "Ask about the
-Bible" helper has its own separate limits (`BIBLE_AI_LIMITS`, `src/lib/bible/ai.ts` line 157) in addition to the shared
-layer; see `TECHNICAL_DEBT.md` D-1.
+Bible" helper and its separate limits were retired on 14 December 2026; see `TECHNICAL_DEBT.md` D-1.
 
 ---
 

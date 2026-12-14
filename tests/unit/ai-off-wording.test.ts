@@ -287,12 +287,13 @@ describe("onboarding and profile wording", () => {
 });
 
 describe("screens that read the switches", () => {
-  it("the Faith screen links the older Ask helper only while that helper is available to the member", () => {
+  it("the Faith screen offers no way to ask the retired older helper; a member who used it keeps a link to their history", () => {
     const faith = source("src/app/(app)/faith/page.tsx");
     expect(faith.match(/"\/faith\/ask"/g)?.length).toBe(1);
-    // B-2 (review): the tile follows the helper's own availability (memberAiAvailability: released, an AI provider, not
-    // the demo), the rule /faith/ask itself uses, so it never links to a screen that says the helper is unavailable.
-    expect(faith).toMatch(/: aiRelease\.bibleHelper\s*\?\s*\{ href: "\/faith\/ask"/);
+    // E-13b: the older helper answers nothing. Its address is linked only as the member's own read-only history, and
+    // only when they have some (never by AI availability, and never as "Ask").
+    expect(faith).toMatch(/helperHistory\.data \? \{ href: "\/faith\/ask", label: "Bible helper history"/);
+    expect(faith).not.toMatch(/bibleHelper/);
     // The availability comes from the shared, fail-closed helper (tests/unit/ai-release.test.ts), never a local copy.
     expect(faith).toContain("memberAiAvailability(user.id),");
     expect(faith).not.toContain("memberAiRelease(");

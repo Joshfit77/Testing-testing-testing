@@ -16,7 +16,7 @@ that needs theological review before release, and `PHASE1_INVENTORY.md` records 
 | Prayer journal | `/faith/journal` | Daily prayer, requests, prayer for others, praise and thanksgiving, confession, reflections; answered-prayer timeline; search and filters; archive; edit and delete. Private by default. |
 | Scripture memory | `/faith/memory` | Hidden-word practice, reference recall, spaced reviews. |
 | Guided studies | `/faith/studies` | 26 studies (foundations, Christian living, books). |
-| Bible study helper | `/faith/ask` | An AI helper, separate from the fitness coach. |
+| Bible helper history | `/faith/ask` | The older AI Bible study helper was retired (E-13b). This page answers nothing: a question or passage in the link goes on to Biblical AI, and a member's earlier helper conversations are shown read-only (deletable). |
 | Reminders | Profile → Notifications (`/profile/notifications#faith`; `/faith/reminders` redirects there) | See "Reminders" below and `docs/NOTIFICATIONS.md`. |
 | 40-day challenge, practices, devotionals, Scripture by theme | Faith tab | Unchanged. |
 
@@ -122,18 +122,17 @@ showing what was written). Only the before-midnight reminder needs an active jou
   offers "Read the Bible".
 - Signed-in pages are still never cached.
 
-## Bible study helper
+## Bible study helper (retired)
 
-- Separate from the fitness coach: its own instructions, history (`bible_ai_messages`) and quota
-  (`bible_ai_usage`, `reserve_bible_ai_usage`); the coach's allowance (Free = 0) is untouched.
-- Free for everyone within limits: 3 a minute, 10 a day, 60 a month (Pro: 5, 40, 400), fast model only
-  (`BIBLE_AI_MODEL`, default `claude-haiku-5-5`), 700 output tokens at most.
-- Passages are retrieved from the verified text (references named in the question, then verses with its distinctive
-  words) and sent with the question. Every reference the answer cites is checked against the BSB; any that doesn't
-  exist is marked "[reference not found in the BSB]". Cited passages are shown from the dataset, not from the model.
-- Instructions forbid Greek/Hebrew/Aramaic word claims, speaking for God, and a pastor persona; crises are pointed
-  to real help.
-- The prayer journal, notes and account data are never sent. History is private and can be deleted.
+- Retired on 2026-12-14 (DECISIONS.md, E-13b). It answers nothing: its service, prompt, limits and question box are
+  gone, and every Bible question goes to Narrow Gate Biblical AI (`docs/biblical-ai/`), with its Scripture checks,
+  crisis protections, consent, live-AI rule and spending limits.
+- `/faith/ask` (and any old link to it with `?q=` or `?passage=`) goes straight on to Biblical AI with the same question
+  or passage while Biblical AI is open to the member. Otherwise it shows the shared "not available" state.
+- A member's earlier helper conversations (`bible_ai_messages`) are kept: shown read-only on `/faith/ask` (cited
+  passages from the verified BSB), deletable by the member, under the same owner-only RLS, retention, data download
+  and account deletion as before. Nothing is sent to any AI from that page. The Faith hub links to it only for a
+  member who has such history. `bible_ai_usage` and `reserve_bible_ai_usage` stay: Biblical AI meters with them.
 
 ## Privacy and data
 

@@ -398,7 +398,7 @@ subscriptions, and counts members paying twice. Scheduler: `.github/workflows/bi
 
 ```mermaid
 flowchart LR
-  UI["Coach chat / plan / meal plan / food photo / label / weekly report / Bible helper / Biblical AI"]
+  UI["Coach chat / plan / meal plan / food photo / label / weekly report / Biblical AI"]
   UI --> G1["Kill switch flags<br/>ai_coach, ai_plan_generation fail closed"]
   G1 --> G2["Plan allowance + AI data consent"]
   G2 --> G3["Live gate: ai_coach_public flag<br/>or ai_live_testers list"]
@@ -411,9 +411,9 @@ flowchart LR
 
 | Concern | Where |
 |---|---|
-| Entry points | `src/app/api/ai/chat`, `api/ai/food-photo`, `api/ai/label-photo`, `api/biblical-ai/ask`; server actions `coach.ts`, `ai-meal-plan.ts`, `bible-ai.ts`, `biblical-ai.ts`, `food-quality.ts`, `weekly-reports.ts` |
+| Entry points | `src/app/api/ai/chat`, `api/ai/food-photo`, `api/ai/label-photo`, `api/biblical-ai/ask`; server actions `coach.ts`, `ai-meal-plan.ts`, `biblical-ai.ts`, `food-quality.ts`, `weekly-reports.ts` |
 | Shared wrapper | `coachTurn` and `withAiRequest` (`src/server/services/ai-coach.ts:771,1140`): allowance, consent, reservation, release on failure, token accounting |
-| Model routing | `src/lib/coach/routing.ts` (`routeCoachRequest`, `coachModelIds`): smaller model default; larger model for program design, multi-week review, pain/injury/medical topics; capped by `aiSmartMonthlyLimit`, with 2 requests held back for plans (`PLAN_RESERVE`). Model ids overridable by `COACH_MODEL_FAST`, `COACH_MODEL_SMART`, `BIBLE_AI_MODEL` |
+| Model routing | `src/lib/coach/routing.ts` (`routeCoachRequest`, `coachModelIds`): smaller model default; larger model for program design, multi-week review, pain/injury/medical topics; capped by `aiSmartMonthlyLimit`, with 2 requests held back for plans (`PLAN_RESERVE`). Model ids overridable by `COACH_MODEL_FAST`, `COACH_MODEL_SMART` |
 | Budgets | `src/server/services/ai-budget.ts`: per-member monthly, app-wide monthly (default $100) and daily, concurrency (default 20), optional "scaled" mode needing both a deployment hard cap and an admin setting; alerts to an optional webhook. Enforced in DB (`ai_budget_check`, migrations 066, 081, 110, 112) |
 | Kill switches | Flags `ai_coach`, `ai_plan_generation` (fail closed if flags unreadable, `src/server/flags.ts:38-45`); admin emergency stop refused in the DB (`ai_emergency_stop_guard`, migration 112; `ai-coach.ts:295-296`); `AI_GLOBAL_HARD_CAP_USD=0` or `AI_GLOBAL_MONTHLY_BUDGET_USD=0` stops all AI |
 | Live gate | `src/lib/ai/live-gate.ts`, `src/server/services/ai-live-testers.ts`: with the real provider, only `ai_live_testers` accounts unless `ai_coach_public` is on |
@@ -428,7 +428,7 @@ flowchart LR
 | Supabase | Postgres, Auth, Storage | `src/lib/supabase/*`, `supabase/` | Required. Local stack + demo project only; **no production project** (*reported* `docs/STAGING_ENVIRONMENT.md:8`) |
 | Stripe | Web subscriptions | `src/server/services/billing.ts`, `api/stripe/webhook` | Implemented; off without keys; live mode needs `STRIPE_LIVE_APPROVED` |
 | RevenueCat | App Store / Play subscriptions | `src/lib/billing/*`, `src/server/services/store-billing.ts`, `api/revenuecat/webhook` | Implemented; store products not configured (*reported*) |
-| Anthropic API | All generative AI | `src/server/services/ai-coach.ts`, `bible-ai.ts`, `biblical-ai*.ts`, `food-photo.ts`, `label-photo.ts`, `safety-model-check.ts` | Implemented; off without key; real-provider calls limited to live testers until `ai_coach_public` |
+| Anthropic API | All generative AI | `src/server/services/ai-coach.ts`, `biblical-ai*.ts`, `food-photo.ts`, `label-photo.ts`, `safety-model-check.ts` | Implemented; off without key; real-provider calls limited to live testers until `ai_coach_public` |
 | Apple Health | Read steps, sleep, HR, HRV, respiration | `src/lib/native-health.ts`, `native-sleep.ts`, `ios/App/App/App.entitlements` | Implemented (iOS shell); real-device check pending (*reported* `docs/device-testing/`) |
 | Health Connect | Same, Android | same + `AndroidManifest.xml:60` | Implemented; device check pending |
 | MapLibre + OpenFreeMap | Interactive route map background | `src/components/run/run-map-gl.tsx`, `src/lib/domain/map-style.ts`, `NEXT_PUBLIC_MAP_STYLE_URL` | Off by default; used in the private preview only; raster tile option `NEXT_PUBLIC_MAP_TILE_*` also off |
@@ -496,7 +496,7 @@ Sources: `.env.example`, `src/lib/env.ts` (public), `src/server/env.ts` (server)
 | `ANTHROPIC_API_KEY` | server | for AI | AI provider key; AI disabled when blank |
 | `ANTHROPIC_BASE_URL`, `AI_LIVE_GATE` | server | no | Tests: local mock only; force live gate |
 | `MEMORY_ENCRYPTION_KEY` | server | **yes in prod** for memories | AES-256-GCM key for coach memories |
-| `COACH_MODEL_FAST`, `COACH_MODEL_SMART`, `BIBLE_AI_MODEL` | server | no | Model overrides |
+| `COACH_MODEL_FAST`, `COACH_MODEL_SMART` | server | no | Model overrides |
 | `AI_RATE_LIMIT_PER_MINUTE`, `AI_MAX_CONCURRENT`, `AI_MAX_CONCURRENT_CAP`, `AI_CONCURRENT_PER_1000` | server | no | Burst and concurrency limits |
 | `AI_MEMBER_MONTHLY_BUDGET_USD`, `AI_GLOBAL_MONTHLY_BUDGET_USD`, `AI_GLOBAL_DAILY_BUDGET_USD`, `AI_GLOBAL_DAILY_MULTIPLIER` | server | no (defaults) | Spend limits; per-member default derived in code (comments disagree: ~$1.40 in `.env.example`, $1.90 in `ai-budget.ts:12`; exact value *unverified* without running) |
 | `AI_GLOBAL_BUDGET_MODE`, `AI_GLOBAL_HARD_CAP_USD`, `AI_GLOBAL_BUDGET_HEADROOM`, `AI_GLOBAL_BUDGET_MAX_UTILISATION`, `AI_GLOBAL_BUDGET_MAX_GRANTED_CAP`, `AI_GLOBAL_BUDGET_MAX_FREE_CAP` | server | no | Scaled app-wide budget and its ceilings |

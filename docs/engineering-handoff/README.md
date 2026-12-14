@@ -12,7 +12,7 @@ Prepared 10 December 2026 for the 12 December consultation with Todd and Jon. It
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | System design with diagrams: frontend, backend routes, database (131 tables, RLS), auth, entitlements, AI overview, integrations, hosting, environment variable names, data flows, flags |
 | [FEATURE_INVENTORY.md](./FEATURE_INVENTORY.md) | 117 features in six categories, with evidence, flags and gaps |
 | [SECURITY_AUDIT.md](./SECURITY_AUDIT.md) | 23 findings (Critical to Informational) with file evidence, reproduction and fixes; controls verified |
-| [AI_SYSTEMS.md](./AI_SYSTEMS.md) | Biblical AI, the Fitness Coach and the older Bible helper, each documented on its own; results by evidence type; costs; weaknesses |
+| [AI_SYSTEMS.md](./AI_SYSTEMS.md) | Biblical AI, the Fitness Coach and the older Bible helper (retired), each documented on its own; results by evidence type; costs; weaknesses |
 | [TESTING_AND_EVALUATION.md](./TESTING_AND_EVALUATION.md) | Test suites, actual results, CI, what was never tested, the evaluation stages, sealed-set integrity |
 | [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md) | Verdict and blockers per milestone (internal, TestFlight, beta, App Store, Play, paid launch, public AI); scaling to 100 / 1,000 / 10,000; effort estimates |
 | [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) | Every open issue, with evidence and how it was checked |

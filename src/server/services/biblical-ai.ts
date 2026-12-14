@@ -42,7 +42,7 @@ import { logError, logInfo } from "@/server/log";
 import { reportTiming, type TurnTimings, TurnTimer } from "@/server/services/ai-timing";
 import { AiError, FAILURE_COUNTED_NOTE, forgetRequestId, SAME_REQUEST_RUNNING, withAiRequest, type AllowanceOverride } from "@/server/services/ai-coach";
 import type { DowngradeReason } from "@/lib/domain/ai-allowance";
-import { bibleAiBlocked } from "@/server/services/bible-ai";
+import { bibleAiBlocked } from "@/server/services/biblical-ai-gate";
 import { coachModelIds } from "@/lib/coach/routing";
 import { retrieveScripture, toPromptDocuments, verseHasStrong, wordFor } from "@/server/services/biblical-ai-retrieval";
 import { doctrineSubject, routeWithData, weighsTeaching } from "@/server/services/biblical-ai-routing";
@@ -344,7 +344,7 @@ async function preflight(userId: string, plan: Plan, depth: Depth, session: Supa
   const founderOpen = founder?.kind === "founder";
   if (!founderOpen && !(await biblicalAiEnabled())) return { ok: false, code: "unavailable", error: UNAVAILABLE };
   const blocked = await bibleAiBlocked(userId);
-  // The shared check's messages name the older Bible helper's screen; these name this one.
+  // The shared gate (src/server/services/biblical-ai-gate.ts); its messages are restated here as this screen words them.
   if (blocked) {
     if (blocked.code === "consent_required") return { ok: false, code: "consent_required", error: "Allow AI data sharing first: choose Allow on the Biblical AI screen. Reading and searching the Bible never need it." };
     return { ok: false, code: blocked.code === "unavailable" ? "unavailable" : "error", error: blocked.code === "unavailable" ? UNAVAILABLE : blocked.error };

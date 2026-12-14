@@ -3,7 +3,7 @@
  * weights) and patterns for references, Bible books and biblical people. Its scores are features of the learned
  * router (routing.ts); they are never shown to members.
  */
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences } from "@/lib/bible/find-references";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
 import type { CategoryId } from "./config";
 

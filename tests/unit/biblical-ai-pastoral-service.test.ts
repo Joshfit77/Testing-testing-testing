@@ -25,7 +25,7 @@ vi.mock("@/server/services/ai-live-testers", async (original) => ({ ...(await or
 vi.mock("@/server/rate-limit", () => ({ rateLimit: async () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
-vi.mock("@/server/services/bible-ai", () => ({ bibleAiBlocked: async () => null }));
+vi.mock("@/server/services/biblical-ai-gate", () => ({ bibleAiBlocked: async () => null }));
 vi.mock("@/lib/biblical-ai/pastoral", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/biblical-ai/pastoral")>();
   return { ...actual, withComfortReferences: (retrieved: readonly string[], comfort: Parameters<typeof actual.withComfortReferences>[1]) => (wiring.dropComfortFromChecks ? [...retrieved] : actual.withComfortReferences(retrieved, comfort)) };

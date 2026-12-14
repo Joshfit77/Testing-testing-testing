@@ -1605,7 +1605,7 @@ export async function withAiRequest<T>(
   // Callers that pass the provider's usage block get the exact cost and the cache split; otherwise every input token is
   // priced as uncached input (an over-estimate, never an under-estimate).
   const tokens: TokenUsage = result.usage ? tokenUsage(result.usage) : { input: result.inputTokens, cacheWrite: 0, cacheRead: 0, output: result.outputTokens };
-  // A caller whose costMicros also covers a request of its own (the Bible helper's safety check) is never under-counted:
+  // A caller whose costMicros also covers a request of its own (a separate safety check, say) is never under-counted:
   // the larger of the two is charged.
   const cost = result.usage ? Math.max(costMicros(model, tokens), result.costMicros ?? 0) : (result.costMicros ?? costMicros(model, tokens));
   if (result.failure) {

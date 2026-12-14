@@ -9,8 +9,8 @@ export interface SearchDestination {
 
 export const MEAL_PHOTO_HREF = "/nutrition/photo";
 
-/** Entries that lead to an AI assistant: listed only while the AI Coach is released to the member. */
-const AI_COACH_HREFS: ReadonlySet<string> = new Set(["/faith/ask", "/coach"]);
+/** Entries that lead to an AI assistant: listed only while that assistant is released to the member. */
+const AI_HREFS: Readonly<Record<string, keyof AiRelease>> = { "/coach": "coach", "/faith/biblical-ai": "biblical" };
 
 const SCREENS: readonly SearchDestination[] = [
   { name: "Notifications", href: "/profile/notifications", hint: "Reminders for Faith, workouts, food, water and recovery; quiet hours" },
@@ -45,17 +45,20 @@ const SCREENS: readonly SearchDestination[] = [
   { name: "Reading journey", href: "/faith/journey", hint: "Read through Scripture in 30 to 365 days" },
   { name: "Scripture memory", href: "/faith/memory", hint: "Memorize verses" },
   { name: "Bible studies", href: "/faith/studies", hint: "Guided studies" },
-  { name: "Ask the Bible", href: "/faith/ask", hint: "Questions answered from Scripture" },
+  { name: "Ask the Bible (Biblical AI)", href: "/faith/biblical-ai", hint: "Questions answered from Scripture" },
   { name: "40 Days Through the Narrow Gate", href: "/faith#todays-devotional", hint: "The daily devotional challenge" },
   { name: "AI Coach", href: "/coach", hint: "Ask about training, food, recovery" },
 ];
 
 /**
- * The screens Search can list for this member (pure, unit-tested). The AI Coach and the older Bible study helper
- * (`/faith/ask`, which runs under the coach's kill switch and live-AI rule) are left out while the coach is not
- * released (report 16, E-13a, AIOFF-R2-3): hidden, not removed, so the list is unchanged when it is. A Biblical AI
- * destination, if one is added, needs `ai.biblical`.
+ * The screens Search can list for this member (pure, unit-tested). The AI Coach is left out while the coach is not
+ * released, and Biblical AI ("Ask the Bible") while Biblical AI is not (report 16, E-13a, AIOFF-R2-3): hidden, not
+ * removed, so the list is unchanged when they are. "Ask the Bible" led to the older Bible helper until it was retired
+ * (E-13b); it now leads to Biblical AI, where every Bible question is asked.
  */
 export function searchDestinations(ai: AiRelease): SearchDestination[] {
-  return SCREENS.filter((s) => ai.coach || !AI_COACH_HREFS.has(s.href));
+  return SCREENS.filter((s) => {
+    const assistant = AI_HREFS[s.href];
+    return !assistant || Boolean(ai[assistant]);
+  });
 }

@@ -29,7 +29,8 @@ export interface ComparisonSection {
 export interface AiRelease {
   /**
    * The AI Coach and every AI feature that runs under its kill switch and live-AI rule: AI programs, meal plans,
-   * nutrition-label reading, AI food explanations and the older Bible study helper (/faith/ask).
+   * nutrition-label reading and AI food explanations. (The older Bible study helper at /faith/ask, which also ran under
+   * it, was retired: E-13b.)
    */
   coach: boolean;
   /** Narrow Gate Biblical AI (its own `biblical_ai` flag, on top of the same kill switch and live-AI rule). */
@@ -68,21 +69,17 @@ export interface AiAvailability {
   coach: boolean;
   /** Narrow Gate Biblical AI (/faith/biblical-ai and its pages). */
   biblical: boolean;
-  /** The older Bible study helper (/faith/ask). */
-  bibleHelper: boolean;
 }
 
 /**
  * An assistant is available to members only when its requests could be answered: it is released (aiReleaseFrom: the
  * kill switch and the live-AI rule, plus the `biblical_ai` flag for Biblical AI) and the server has an AI provider
- * (`configured`: isAiConfigured, true in the demo, whose answers are simulated). The older Bible study helper also
- * refuses every question in the demo (answerBible in src/server/services/bible-ai.ts), so it is unavailable there, and
- * founder live testing doesn't cover it (`founderOnly`).
+ * (`configured`: isAiConfigured, true in the demo, whose answers are simulated).
  * Unavailable, an AI screen shows aiNotOpenText for every plan and no offer of Pro (pure, unit-tested).
  */
-export function aiAvailabilityFrom({ release, configured, demo }: { release: AiRelease; configured: boolean; demo: boolean }): AiAvailability {
+export function aiAvailabilityFrom({ release, configured }: { release: AiRelease; configured: boolean }): AiAvailability {
   const coach = release.coach && configured;
-  return { coach, biblical: release.biblical && configured, bibleHelper: coach && !demo && !release.founderOnly };
+  return { coach, biblical: release.biblical && configured };
 }
 
 /** Features whose rows describe generative AI: hidden while AI is not released. */

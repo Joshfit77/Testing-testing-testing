@@ -564,7 +564,7 @@ describe.skipIf(!available)("subscription security closure", async () => {
       current = free.client;
     });
 
-    it("habit programs, planner alternatives, skipping missed sessions, Body Scan and the Bible helper are refused with the plan message", async () => {
+    it("habit programs, planner alternatives, skipping missed sessions and Body Scan are refused with the plan message", async () => {
       current = free.client;
       const habits = await import("@/server/actions/habit-programs");
       const { getHabitProgram } = await import("@/data/habit-programs");
@@ -572,7 +572,6 @@ describe.skipIf(!available)("subscription security closure", async () => {
       const { planAlternativesAction } = await import("@/server/actions/meal-plan");
       const { skipMissedSessionsAction } = await import("@/server/actions/calendar");
       const { saveBodyScanAction } = await import("@/server/actions/body-scan");
-      const { askBibleAction } = await import("@/server/actions/bible-ai");
       const today = new Date().toISOString().slice(0, 10);
 
       const start = await habits.startHabitProgramAction("nutrition-foundations");
@@ -593,7 +592,7 @@ describe.skipIf(!available)("subscription security closure", async () => {
       expect(await saveBodyScanAction({ id: scanId, photos })).toEqual({ ok: false, error: "Body Scan is included with Pro." });
       expect((await admin.from("body_scans").select("id").eq("user_id", free.id)).data).toEqual([]);
 
-      expect(await askBibleAction("What does John 3:16 mean?", crypto.randomUUID())).toMatchObject({ ok: false, code: "not_entitled" });
+      // (The older Bible helper's action, also refused here, was retired with the helper: E-13b.)
       expect((await admin.from("ai_usage_events").select("id").eq("user_id", free.id)).data).toEqual([]);
       expect((await admin.from("bible_ai_usage").select("id").eq("user_id", free.id)).data ?? []).toEqual([]);
 

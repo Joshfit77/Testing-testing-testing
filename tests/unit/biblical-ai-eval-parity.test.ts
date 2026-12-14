@@ -31,7 +31,7 @@ vi.mock("@/server/services/ai-live-testers", async (original) => ({ ...(await or
 vi.mock("@/server/rate-limit", () => ({ rateLimit: async () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
-vi.mock("@/server/services/bible-ai", () => ({ bibleAiBlocked: async () => null }));
+vi.mock("@/server/services/biblical-ai-gate", () => ({ bibleAiBlocked: async () => null }));
 vi.mock("@/lib/supabase/server", () => {
   type Result = { data: unknown; error: unknown; count?: number };
   const query = (result: () => Result) => {

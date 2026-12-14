@@ -62,7 +62,7 @@ vi.mock("@/server/services/ai-live-testers", async (original) => ({ ...(await or
 vi.mock("@/server/rate-limit", () => ({ rateLimit: async () => ({ ok: true, retryAfterSeconds: 0 }) }));
 vi.mock("@/server/demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/server/log", () => ({ logError: vi.fn(), logInfo: vi.fn() }));
-vi.mock("@/server/services/bible-ai", () => ({ bibleAiBlocked: async () => null }));
+vi.mock("@/server/services/biblical-ai-gate", () => ({ bibleAiBlocked: async () => null }));
 // The shared AI request pipeline is tested elsewhere: here it records the tier and route reason asked for, and runs the
 // request on that tier (as when the month's larger-model share is not used up).
 vi.mock("@/server/services/ai-coach", () => {

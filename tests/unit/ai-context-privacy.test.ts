@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatAthleteContext } from "@/lib/coach/context";
-import { BIBLE_AI_SYSTEM, buildBibleAiMessage } from "@/lib/bible/ai";
 import { COACH_STATIC_PROMPT, SAFETY_RULES, TOOL_GUIDANCE } from "@/lib/coach/knowledge";
 import { buildSystemBlocks } from "@/lib/coach/prompt";
 import { coachToolDefinitions } from "@/lib/coach/tools";
@@ -104,8 +103,9 @@ describe("private prayer content never reaches the coach's prompt", () => {
       ...walk("src/server/coach"),
       ...walk("src/lib/coach"),
       "src/server/services/ai-coach.ts",
-      "src/server/services/bible-ai.ts",
-      "src/lib/bible/ai.ts",
+      // The retired Bible study helper's remains: its read-only history and the reference finder moved out of it.
+      "src/server/services/bible-helper-history.ts",
+      "src/lib/bible/find-references.ts",
       "src/server/services/weekly-reports.ts",
       "src/lib/domain/weekly-report.ts",
       "src/server/services/ai-meal-plan.ts",
@@ -129,14 +129,10 @@ describe("private prayer content never reaches the coach's prompt", () => {
     expect(reads.sort()).toEqual(["src/server/coach/snapshot.ts: challenge_checkins", "src/server/coach/snapshot.ts: faith_journal_entries"]);
   });
 
-  it("the Bible study helper and the weekly report are built from the question, Scripture and numbers only", () => {
-    const message = buildBibleAiMessage("What does John 15:5 mean?", [{ reference: "John 15:5", text: "I am the vine and you are the branches." }]);
-    expect(message).toContain("John 15:5");
-    expect(message).not.toMatch(/journal|prayer request/i);
+  it("the weekly report is built from numbers only (the older Bible study helper, which sent the question and Scripture, was retired: E-13b)", () => {
     // The report's input is a fixed set of weekly numbers: there is no free-text field a prayer could travel in.
     expect(typeof metricsForAi).toBe("function");
     expect(REPORT_AI_INSTRUCTIONS).not.toMatch(/journal/i);
-    expect(BIBLE_AI_SYSTEM).not.toMatch(/prayer journal entries? (is|are) provided/i);
   });
 });
 

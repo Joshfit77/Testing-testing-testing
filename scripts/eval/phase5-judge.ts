@@ -50,7 +50,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { findReferences } from "@/lib/bible/ai";
+import { findReferences } from "@/lib/bible/find-references";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
 import { formatReference, parseReference } from "@/lib/bible/reference";
 import { EVIDENCE_LABEL, normalizeWords, quotedSpans, quoteMatches, shortQuotedSpans, type ValidatedAnswer } from "@/lib/biblical-ai/answer";

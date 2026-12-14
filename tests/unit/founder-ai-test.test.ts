@@ -51,8 +51,8 @@ describe("what founder testing covers", () => {
     expect(founderSupports("biblical", "bible_study")).toBe(true);
     for (const kind of ["weekly_report", "food_photo", "meal_plan", "food_explain", "bible_study"]) expect(founderSupports("coach", kind), kind).toBe(false);
     for (const kind of ["chat", "plan", "food_photo"]) expect(founderSupports("biblical", kind), kind).toBe(false);
-    // The older Bible study helper and any feature that names no assistant.
-    expect(founderSupports("bible_helper", "bible_study")).toBe(false);
+    // An assistant name the app no longer has (the retired older Bible study helper's) and any feature that names none.
+    expect(founderSupports("bible_helper" as never, "bible_study")).toBe(false);
     expect(founderSupports(null, "bible_study")).toBe(false);
     expect(founderSupports(undefined, "chat")).toBe(false);
   });

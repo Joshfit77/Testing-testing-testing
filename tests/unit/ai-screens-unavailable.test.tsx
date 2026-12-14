@@ -5,10 +5,10 @@ import { aiNotOpenText, LIVE_AI_NOT_OPEN } from "@/lib/ai/live-gate";
 
 /**
  * Owner instruction (Phase 8, report 22): no AI screen offers Pro while its assistant is unavailable to members, for
- * any plan, and every one of them, the older /faith/ask included, shows the same unavailable state (AiUnavailable,
- * aiNotOpenText) with no question box. "Unavailable" is the one shared rule memberAiAvailability (src/server/ai-release.ts):
- * the AI kill switch off, live AI not open to this member (the founder-only gate), no AI provider configured, and for
- * the older Bible study helper also the demo (whose questions it always refuses). Available, each screen is unchanged:
+ * any plan, and every one of them shows the same unavailable state (AiUnavailable, aiNotOpenText) with no question box.
+ * "Unavailable" is the one shared rule memberAiAvailability (src/server/ai-release.ts): the AI kill switch off, live AI
+ * not open to this member (the founder-only gate), or no AI provider configured. The older Bible study helper's
+ * /faith/ask was retired (E-13b): it never has a question box, in any state. Available, each screen is unchanged:
  * Free members still get the Pro offer where they did. The pages are rendered with their data loading stubbed; the
  * switches are the real helper's inputs (flags, live-AI rule, provider key, demo).
  */
@@ -23,6 +23,10 @@ const state = {
   memories: [] as unknown[],
   /** An earlier coach conversation the member owns (listed in their history). */
   conversation: null as null | { id: string; title: string; updated_at: string; memory_off: boolean },
+  /** The `biblical_ai` flag (off, the Biblical AI pages are "not found"). */
+  biblicalFlag: true,
+  /** The member has conversations with the retired older Bible helper. */
+  helperHistory: false,
 };
 const entitled = () => state.plan !== "free";
 const usage = () =>
@@ -48,7 +52,15 @@ vi.mock("@/lib/supabase/server", () => {
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "order", "limit", "in"]) q[m] = () => q;
     q.maybeSingle = async () => ({ data: null, error: null });
-    const rows = () => (table === "ai_conversations" && state.conversation ? [state.conversation] : []);
+    const rows = () =>
+      table === "ai_conversations" && state.conversation
+        ? [state.conversation]
+        : table === "bible_ai_messages" && state.helperHistory
+          ? [
+              { thread_id: "t1", role: "assistant", content: "John 3:16 speaks of God's love.", citations: ["John 3:16"], created_at: "2026-11-20T10:00:01Z" },
+              { thread_id: "t1", role: "user", content: "What does John 3:16 mean?", citations: [], created_at: "2026-11-20T10:00:00Z" },
+            ]
+          : [];
     q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(resolve);
     return q;
   };
@@ -67,7 +79,7 @@ vi.mock("@/server/flags", () => ({
 }));
 vi.mock("@/server/services/ai-live-testers", () => ({ liveAiAllowed: async () => state.liveOpen, answerSourceFor: async () => "live" }));
 vi.mock("@/server/services/biblical-ai", () => ({
-  biblicalAiFlagOn: async () => true,
+  biblicalAiFlagOn: async () => state.biblicalFlag,
   biblicalAiRemaining: async () => ({
     today: 5,
     month: 50,
@@ -80,10 +92,6 @@ vi.mock("@/server/services/ai-coach", () => ({
   AiError: class AiError extends Error {},
   getAiUsage: async () => usage(),
   getAiAllowance: async () => ({ chatLimit: usage().chatLimit, planLimit: usage().planLimit }),
-}));
-vi.mock("@/server/services/bible-ai", () => ({
-  BIBLE_AI_PRO_ONLY: "The AI Bible study helper is included with Pro All Access.",
-  bibleAiRemainingToday: async () => 40,
 }));
 vi.mock("@/server/bible/text", () => ({ passageText: () => null, passageParts: () => null }));
 vi.mock("@/server/coach/snapshot", () => ({ loadAthleteSnapshot: async () => ({}) }));
@@ -116,7 +124,6 @@ vi.mock("@/components/coach/coach-chat", () => ({
 vi.mock("@/components/biblical-ai/biblical-ai-chat", () => ({ BiblicalAiChat: () => <textarea aria-label="Ask Biblical AI" data-testid="biblical-ai-chat" /> }));
 vi.mock("@/components/biblical-ai/read-only-conversation", () => ({ ReadOnlyConversation: () => <div data-testid="read-only-conversation" /> }));
 vi.mock("@/components/biblical-ai/study-plan-form", () => ({ StudyPlanForm: () => <form data-testid="study-plan-form" /> }));
-vi.mock("@/components/faith/bible-ask", () => ({ BibleAsk: () => <textarea aria-label="Your question" data-testid="bible-ask" /> }));
 
 const { default: CoachPage } = await import("@/app/(app)/coach/page");
 const { default: AiUsagePage } = await import("@/app/(app)/coach/usage/page");
@@ -125,7 +132,7 @@ const { default: AskPage } = await import("@/app/(app)/faith/ask/page");
 const { default: BiblicalAiPage } = await import("@/app/(app)/faith/biblical-ai/page");
 const { default: NewStudyPage } = await import("@/app/(app)/faith/biblical-ai/studies/new/page");
 
-beforeEach(() => Object.assign(state, { plan: "free", killSwitch: true, liveOpen: true, configured: true, demo: false, consented: true, memories: [], conversation: null }));
+beforeEach(() => Object.assign(state, { plan: "free", killSwitch: true, liveOpen: true, configured: true, demo: false, consented: true, memories: [], conversation: null, biblicalFlag: true, helperHistory: false }));
 afterEach(() => cleanup());
 
 /** Each way an assistant is unavailable to members, from the shared rule's own inputs. */
@@ -246,34 +253,30 @@ describe("/coach/memory", () => {
   });
 });
 
-describe("/faith/ask (the older Bible study helper)", () => {
-  const ways: [string, () => void][] = [...CLOSED, ["the demo (the helper refuses every question there)", () => (state.demo = true)]];
+describe("/faith/ask (the retired older Bible study helper: its history, read-only)", () => {
+  const ways: [string, () => void][] = [["available", () => undefined], ...CLOSED, ["the demo", () => (state.demo = true)], ["Biblical AI's pages closed (its flag off)", () => (state.biblicalFlag = false)]];
   for (const [why, close] of ways) {
     for (const plan of PLANS) {
-      it(`${why}, ${plan}: the shared unavailable state, no question box and no Pro offer`, async () => {
+      it(`${why}, ${plan}: the history read-only, no question box and no Pro offer`, async () => {
         close();
         state.plan = plan;
-        const { container } = render(await AskPage());
-        expect(screen.getByTestId("bible-ask-unavailable")).toHaveTextContent(aiNotOpenText("bible_helper"));
-        expect(screen.queryByTestId("bible-ask")).not.toBeInTheDocument();
+        state.helperHistory = true;
+        const { container } = render(await AskPage({ searchParams: Promise.resolve({}) }));
+        expect(screen.getByTestId("bible-helper-history")).toHaveTextContent("John 3:16 speaks of God's love.");
+        expect(container.querySelector("textarea, input[type=text], form")).toBeNull();
         expect(screen.queryByLabelText("Your question")).not.toBeInTheDocument();
-        expect(screen.queryByTestId("bible-ask-pro")).not.toBeInTheDocument();
-        expect(screen.queryByTestId("bible-ask-consent")).not.toBeInTheDocument();
         expectNoProOffer(container);
       });
     }
   }
 
-  it("available: Free gets the Pro offer and Pro the question box, as before", async () => {
-    render(await AskPage());
-    expect(screen.getByTestId("bible-ask-pro")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See Pro All Access" })).toHaveAttribute("href", "/profile/billing");
-    expect(screen.queryByTestId("bible-ask-unavailable")).not.toBeInTheDocument();
-    cleanup();
-    state.plan = "pro";
-    render(await AskPage());
-    expect(screen.getByTestId("bible-ask")).toBeInTheDocument();
-    expect(screen.queryByTestId("bible-ask-unavailable")).not.toBeInTheDocument();
+  it("while Biblical AI's pages are closed: the shared unavailable state and no link to Biblical AI", async () => {
+    state.biblicalFlag = false;
+    state.liveOpen = false;
+    state.helperHistory = true;
+    const { container } = render(await AskPage({ searchParams: Promise.resolve({}) }));
+    expect(screen.getByTestId("bible-helper-unavailable")).toHaveTextContent(aiNotOpenText("biblical"));
+    expect(container.querySelector('a[href^="/faith/biblical-ai"]')).toBeNull();
   });
 });
 
@@ -328,7 +331,6 @@ describe("one message for every assistant", () => {
   it("is the coach's existing LIVE_AI_NOT_OPEN sentence, with each assistant's name", () => {
     expect(LIVE_AI_NOT_OPEN).toBe("The AI Coach isn't open to members yet. Everything else in the app works normally.");
     expect(aiNotOpenText("biblical")).toBe("Biblical AI isn't open to members yet. Everything else in the app works normally.");
-    expect(aiNotOpenText("bible_helper")).toBe("The Bible study helper isn't open to members yet. Everything else in the app works normally.");
   });
 });
 
@@ -347,7 +349,7 @@ describe("a way to emergency and crisis numbers on every assistant screen, in ev
     ["available, Free, an earlier chat open", () => (state.conversation = earlier)],
     ...CLOSED.map(([why, close]): [string, () => void] => [`${why}, Free`, close]),
     ...CLOSED.map(([why, close]): [string, () => void] => [`${why}, Pro`, () => (close(), (state.plan = "pro"))]),
-    ["the demo, Pro (the older helper refuses every question there)", () => Object.assign(state, { demo: true, plan: "pro" })],
+    ["the demo, Pro", () => Object.assign(state, { demo: true, plan: "pro" })],
   ];
   for (const [why, set] of states) {
     it(`/coach, ${why}`, async () => {
@@ -362,7 +364,8 @@ describe("a way to emergency and crisis numbers on every assistant screen, in ev
     });
     it(`/faith/ask, ${why}`, async () => {
       set();
-      const { container } = render(await AskPage());
+      state.helperHistory = true;
+      const { container } = render(await AskPage({ searchParams: Promise.resolve({}) }));
       expectOneHelpLink(container);
     });
   }

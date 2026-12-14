@@ -27,7 +27,6 @@ import { ANSWER_TOOL } from "@/lib/biblical-ai/answer";
 import { BIBLICAL_AI_SYSTEM, CORRECTION_MAX_CHARS, PLAN_TOOL, STUDY_PLAN_SYSTEM, buildUserMessage } from "@/lib/biblical-ai/prompt";
 import { DEFAULT_LIMITS, FREE_MEMBER_BUDGET_MICROS, MAX_QUESTION } from "@/lib/biblical-ai/config";
 import { comfortPassages } from "@/lib/biblical-ai/pastoral";
-import { BIBLE_AI_MAX_TOKENS } from "@/lib/bible/ai";
 import { EXPECTED_COST_MICROS, expectedCostMicros, FEES, OPERATING_COST_CENTS, ECONOMICS_DEFAULTS, REQUEST_CEILING_MICROS, revenueChannels, GLOBAL_BUDGET_HEADROOM } from "@/lib/domain/ai-economics";
 import { APPROVED_PRO_PRICE_CENTS, getPlans } from "@/lib/domain/plans";
 import { passageText } from "@/server/bible/text";
@@ -527,7 +526,6 @@ function worstRows(): WorstRow[] {
   { feature: "Biblical AI, deep study (larger model)", model: SONNET, calls: "planner + 2 + 1 on the everyday model", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", SONNET), holdUsd: m2u(expectedCostMicros("bible_study", "smart")), ceilingUsd: null, basis: "estimated", note: "No per-request ceiling (S-3); bounded by output limits and attempts" },
   { feature: "Biblical AI, deep study (everyday model)", model: HAIKU, calls: "planner + 2", outputCap: `${BIBLICAL_MAX_TOKENS.deep.toLocaleString()} (×1.6 on the retry)`, worstUsd: biblicalWorst("deep", HAIKU), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "When the larger-model share is used up" },
   { feature: "Biblical AI study plan, 90 days", model: HAIKU, calls: "2", outputCap: "20,000", worstUsd: studyPlanWorst(), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: "The second attempt carries the first reply" },
-  { feature: "Older Bible helper", model: HAIKU, calls: "1", outputCap: BIBLE_AI_MAX_TOKENS.toLocaleString(), worstUsd: smallFeatureWorst(BIBLE_AI_MAX_TOKENS), holdUsd: m2u(EXPECTED_COST_MICROS.bible_study), ceilingUsd: null, basis: "estimated", note: `Input bounded at ${SMALL_FEATURE_INPUT_BOUND.toLocaleString()} tokens (assumed)` },
   { feature: "Meal plan", model: HAIKU, calls: "1", outputCap: "8,000", worstUsd: smallFeatureWorst(8_000), holdUsd: m2u(EXPECTED_COST_MICROS.meal_plan), ceilingUsd: null, basis: "estimated", note: "As above" },
   { feature: "Meal photo", model: HAIKU, calls: "1", outputCap: "2,000", worstUsd: smallFeatureWorst(2_000), holdUsd: m2u(EXPECTED_COST_MICROS.food_photo), ceilingUsd: null, basis: "estimated", note: "As above" },
   { feature: "Label photo", model: HAIKU, calls: "1", outputCap: "2,500", worstUsd: smallFeatureWorst(2_500), holdUsd: m2u(EXPECTED_COST_MICROS.food_photo), ceilingUsd: null, basis: "estimated", note: "As above" },

@@ -42,7 +42,7 @@ Everything in this part applies to both unless stated.
 1. AI data consent (`profiles.ai_data_consent_at`); no consent, no request (`:1176`).
 2. Kill switch: feature flag `ai_coach` (`:216`). The Biblical AI also requires its own strict flag `biblical_ai`
    (`src/server/services/biblical-ai.ts:161`, `biblicalAiEnabled`) and passes the `ai_coach` switch through
-   `bibleAiBlocked` (`src/server/services/bible-ai.ts:95`).
+   `bibleAiBlocked` (`src/server/services/biblical-ai-gate.ts`).
 3. Plan entitlement and allowance (Pro chat/plan limits; Free/Plus get a small Biblical-only allowance).
 4. Live gate (below).
 5. Metering available (service role), per-minute rate limit (default 6/min, `AI_RATE_LIMIT_PER_MINUTE`), monthly
@@ -102,7 +102,7 @@ be raised, or scaled mode turned on with a hard cap (suggested $2.28 × paying m
 
 | Control | Effect | Fails | Where |
 | --- | --- | --- | --- |
-| `ai_coach` flag | All AI features off (coach, plans, meal plans, food photos, weekly report, Bible helper, Biblical AI) | **closed** when the flags table cannot be read; a missing row counts as on | `src/server/flags.ts` `FAIL_CLOSED_FLAGS` |
+| `ai_coach` flag | All AI features off (coach, plans, meal plans, food photos, weekly report, Biblical AI) | **closed** when the flags table cannot be read; a missing row counts as on | `src/server/flags.ts` `FAIL_CLOSED_FLAGS` |
 | `ai_plan_generation` flag | Coach program drafting off | closed | same |
 | `biblical_ai` flag | Biblical AI off (pages answer "not found") | strict: missing or unreadable = off | `isFlagOn`, `biblical-ai.ts:161`; `docs/biblical-ai/READINESS.md` G-1 |
 | Emergency stop (admin page) | Database trigger refuses every new reservation at once; requests already running finish within at most 180 s | cannot be skipped: if it cannot be read, no reservation can be made | `APP-WIDE-AI-BUDGET.md` section 5 |
@@ -127,7 +127,7 @@ written by a script, not an AI model." (`src/lib/demo/simulated-ai.ts:12`), and 
 
 ### 0.6 Consent
 
-- Both assistants: `ai_data_consent_at` is required (`ai-coach.ts:843` and `:1176`; `bible-ai.ts:103`).
+- Both assistants: `ai_data_consent_at` is required (`ai-coach.ts:843` and `:1176`; `biblical-ai-gate.ts`).
 - Coach only, additional opt-ins (`src/server/coach/snapshot.ts:188`, `src/lib/coach/context.ts`): wellness data
   (`wellness_consent_at`: check-ins, sleep, self-reported limitations), health-platform data
   (`health_ai_share_consent_at`), journal excerpts (`journal_ai_consent_at`), coaching memory (`coach_memory_enabled`,
@@ -717,24 +717,29 @@ worst): $2.83 at $1.90 (*estimate*). Expected AI spend: about $605 a month at 1,
 
 ---
 
-## Part 3. The older Bible study helper (a third AI path)
+## Part 3. The older Bible study helper (retired 14 December 2026)
 
-Added by the lead author after code reading on 10 December 2026. The two assistants above are not the only AI that
-answers Bible questions.
+**Retired (DECISIONS.md, 2026-12-14, E-13b).** The table below describes the helper as it was before retirement and is
+kept as history. Now: its service, prompt, limits and question box are removed; no route, action or API can produce an
+answer through it; `/faith/ask` sends a question or passage on to Biblical AI and otherwise shows the member's earlier
+helper conversations read-only. Every remaining Bible AI entry point (`POST /api/biblical-ai/ask` and the study-plan
+action) goes through Biblical AI's checks; `tests/unit/biblical-ai-entry-points.test.ts` enumerates them and
+`tests/integration/bible-helper-retired.test.ts` covers the kept history. Member data was not deleted.
+
+Before retirement (added by the lead author after code reading on 10 December 2026):
 
 | Item | What the code does | Source |
 |---|---|---|
 | Where | `/faith/ask`. The Faith hub links to it whenever Biblical AI is off for the member, and Search always links to it ("Ask the Bible"). | `src/app/(app)/faith/page.tsx:109`, `src/app/(app)/search/page.tsx:58` |
-| Service | `askBible` in `src/server/services/bible-ai.ts`, with its own prompt, its own tables (`bible_ai_messages`, `bible_ai_usage`) and its own per-minute, daily and monthly limits on top of the member's AI allowance | same |
+| Service | `askBible` in `bible-ai.ts` (removed), with its own prompt, its own tables (`bible_ai_messages`, `bible_ai_usage`) and its own per-minute, daily and monthly limits on top of the member's AI allowance | same |
 | Gates | the `ai_coach` kill switch, AI consent, Pro only (`ai_bible_study`), then `withAiRequest`. That means the same live-tester gate, member budget and app-wide budget as the coach, held before the provider is called. It makes one model call per question; the coach's cost ceiling per request (`REQUEST_CEILING_MICROS`) applies only inside the coach's own tool loop. Members who are not on the live-tester list get simulated answers. | `bible-ai.ts:95-141`, `ai-coach.ts` `withAiRequest` |
 | Model | the smaller model, by default | `BIBLE_AI_MODEL` |
 | Safety | **rules only.** It runs Biblical AI's crisis rules (`isCrisisMessage`) and puts the fixed crisis text first, but it never calls the model safety check (`runSafetyModelCheck`) that the coach and Biblical AI use. On the unseen safety challenge, those rules alone caught 13 of 30 crisis messages (B10). | `bible-ai.ts:119-124` |
 | Retrieval and verification | it does not use Biblical AI's retrieval, planner or quotation verification | same file |
 | Evaluation | **none.** It was never part of Stage B, D, E or F. | — |
 
-**Recommendation:** remove it, or send its questions to Biblical AI, before any public AI access. The removal is
-estimated at about a day ([TECHNICAL_DEBT.md](./TECHNICAL_DEBT.md) item 1). Until then it is KI-04 in
-[KNOWN_ISSUES.md](./KNOWN_ISSUES.md).
+**Recommendation (done 14 December 2026):** remove it, or send its questions to Biblical AI, before any public AI
+access. Done: its questions go to Biblical AI (KI-04 in [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) is closed).
 
 ## Stage F: the prepared final evaluation (both assistants)
 

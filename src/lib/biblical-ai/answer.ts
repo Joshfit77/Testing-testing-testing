@@ -21,7 +21,7 @@
  */
 import { memberCodes, redactCodesDeep } from "@/lib/ai/member-codes";
 import { z } from "zod";
-import { findReferences, firstCharGuard } from "@/lib/bible/ai";
+import { findReferences, firstCharGuard } from "@/lib/bible/find-references";
 import { BIBLE_BOOKS } from "@/lib/bible/books";
 import { formatReference, parseReference, type ScriptureRef } from "@/lib/bible/reference";
 import { strongBase } from "@/lib/bible/original-languages";

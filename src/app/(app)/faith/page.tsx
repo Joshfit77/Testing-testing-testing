@@ -65,7 +65,7 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
   const hidden = new Set<FaithSection>(parseLayoutPrefs(profile.layout_prefs).faith?.hidden ?? []);
   const show = (s: FaithSection) => !hidden.has(s);
 
-  const [recentJournal, practiceData, devotionalsRes, challenge, reminders, journey, goals, reading, aiRelease, lastConversation] = await Promise.all([
+  const [recentJournal, practiceData, devotionalsRes, challenge, reminders, journey, goals, reading, aiRelease, lastConversation, helperHistory] = await Promise.all([
     loadRecentJournal(supabase, user.id),
     loadPractices(supabase, user.id, startOfWeek(addDays(today, -6))),
     supabase.from("content_items").select("id, title, body, scripture_ref").eq("kind", "devotional").eq("is_published", true).order("published_at", { ascending: false }).limit(6),
@@ -75,11 +75,12 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     loadDailyGoals(supabase, user.id, profile.timezone),
     loadReadingState(supabase, user.id),
     // Whether each assistant is available to this member (memberAiAvailability: the kill switch, the live-AI rule, the
-    // Biblical AI flag and an AI provider on this server; the older helper also not in the demo), the rule the AI
-    // screens themselves use: the Biblical AI card, its saved studies and the older "Ask" helper are linked only while
-    // their screen would answer. Not knowing means not linked.
+    // Biblical AI flag and an AI provider on this server), the rule the AI screens themselves use: the Biblical AI card
+    // and its saved studies are linked only while its screen would answer. Not knowing means not linked.
     memberAiAvailability(user.id),
     supabase.from("biblical_ai_conversations").select("id").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+    // Whether the member has conversations with the retired older Bible helper (RLS: only their own), kept read-only.
+    supabase.from("bible_ai_messages").select("id").eq("user_id", user.id).limit(1).maybeSingle(),
   ]);
   const lastStudy = aiRelease.biblical ? (lastConversation.data?.id as string | undefined) : undefined;
   const { entries: journal, count: journalCount } = recentJournal;
@@ -94,9 +95,8 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
   const quickAction = `${card} flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-center text-sm font-semibold leading-tight hover:border-gold-muted`;
 
   // Every part of Faith, one tap away, each with where the member stands. Asking a question is the Biblical AI card
-  // above (shown once); its saved studies are here. When it is switched off the older "Ask" helper is here instead,
-  // but only while that helper can answer this member (report 16, E-13b; memberAiAvailability's bibleHelper, which is
-  // off in the demo and without an AI provider): with it unavailable, nothing here links to an AI helper.
+  // above (shown once); its saved studies are here. The older "Ask" helper was retired (E-13b): it answers nothing and
+  // nothing here offers it as a way to ask. A member who used it keeps a read-only link to their history with it.
   const practiceCount = practiceData.practices.length;
   const destinations = [
     { href: "/faith/bible", label: "Bible", detail: reading ? `${reading.book.name} ${reading.chapter}` : "All 66 books", icon: BookOpen },
@@ -108,11 +108,8 @@ export default async function FaithPage({ searchParams }: { searchParams: Promis
     { href: "/faith/bible/search", label: "Search", detail: "Find a verse", icon: Search },
     { href: "/faith/memory", label: "Memorize", detail: "Scripture memory", icon: Brain },
     { href: "/faith/studies", label: "Guided studies", detail: "At your own pace", icon: GraduationCap },
-    aiRelease.biblical
-      ? { href: "/faith/biblical-ai/saved", label: "Saved studies", detail: "From Biblical AI", icon: MessageCircleQuestion }
-      : aiRelease.bibleHelper
-        ? { href: "/faith/ask", label: "Ask", detail: "About a passage", icon: MessageCircleQuestion }
-        : null,
+    aiRelease.biblical ? { href: "/faith/biblical-ai/saved", label: "Saved studies", detail: "From Biblical AI", icon: MessageCircleQuestion } : null,
+    helperHistory.data ? { href: "/faith/ask", label: "Bible helper history", detail: "Earlier questions", icon: History } : null,
   ].filter((d) => d !== null);
   return (
     <div className="space-y-4">
