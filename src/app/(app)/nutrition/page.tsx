@@ -22,7 +22,7 @@ import { NUTRITION_SCORE_LABEL } from "@/lib/food-iq";
 import { progressPct, sumMacros } from "@/lib/domain/nutrition";
 import { hasFeature } from "@/lib/domain/plans";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { dataUnavailable, getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { dataUnavailable, getUserPlan, outageOnReadError, requireOnboardedUser } from "@/server/auth";
 import { isReadOutage } from "@/lib/supabase/read-error";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { isFoodSearchConfigured } from "@/server/env";
@@ -216,7 +216,8 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       .lte("meal.eaten_on", today)
       .not("basis->missing", "is", null)
       .limit(1000),
-  ]);
+  ]).catch(outageOnReadError);
+  // A loader above that threw for an outage (the 14-day history, the budget) has gone to "try again", not the error page.
   // The day's meals, the goals and the water are the diary itself: a failed read is "try again", never "nothing eaten
   // yet" (which invites logging the same food twice) or "no goal set". The other reads only fill helpers and lists.
   if ([mealsRes, goalsRes, waterRes].some(isReadOutage)) await dataUnavailable();

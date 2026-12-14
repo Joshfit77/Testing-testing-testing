@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { authUnavailableLocation, logAuthUnavailable, logDataUnavailable, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
-import { DatabaseReadError, isReadOutage } from "@/lib/supabase/read-error";
+import { isReadOutage, isReadOutageError } from "@/lib/supabase/read-error";
 import { openedByRecentEmailLink } from "@/lib/auth/password-reset-session";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { isProductionDeployment } from "@/lib/deployment";
@@ -114,11 +114,12 @@ export async function dataUnavailable(): Promise<never> {
 }
 
 /**
- * For a page's loaders: a read that failed (DatabaseReadError, from a loader that can't show a correct page without
- * it) becomes dataUnavailable(); anything else is thrown on as it was.
+ * For a page's loaders: a read that failed for an outage becomes dataUnavailable(): DatabaseReadError (from a loader
+ * that can't show a correct page without it), or a read error a loader threw as it got it that is an outage
+ * (isReadOutageError: no answer, or PostgREST unable to reach the database). Anything else is thrown on as it was.
  */
 export async function outageOnReadError(err: unknown): Promise<never> {
-  if (err instanceof DatabaseReadError) return dataUnavailable();
+  if (isReadOutageError(err)) return dataUnavailable();
   throw err;
 }
 
@@ -126,8 +127,11 @@ export async function outageOnReadError(err: unknown): Promise<never> {
 const readProfile = cache(async (userId: string): Promise<{ profile: ProfileRow | null; failed: boolean }> => {
   const supabase = await getServerSupabase();
   const result = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-  // No answer (network error, read deadline) or a 5xx: unknown, not "no row". A 4xx keeps its old meaning (null).
-  if (isReadOutage(result)) return { profile: null, failed: true };
+  // No answer (network error, read deadline) or a 5xx: unknown, not "no row". So is a 401 or 403: the database didn't
+  // accept the request's credentials (for example its JWT errors after a signing-key change or clock skew), which says
+  // nothing about whether the row exists, and as "no row" it would send every member to onboarding. Any other 4xx (a
+  // query the database refused) keeps its old meaning (null).
+  if (isReadOutage(result) || result.status === 401 || result.status === 403) return { profile: null, failed: true };
   return { profile: result.error ? null : ((result.data as ProfileRow | null) ?? null), failed: false };
 });
 

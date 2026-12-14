@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { withAllMealFoods } from "@/server/services/meal-foods";
+import { assertRead } from "@/lib/supabase/read-error";
 import { addDays, eachDay, isoDateInTz, startOfWeek } from "@/lib/domain/dates";
 import { estimateOneRepMax } from "@/lib/domain/strength";
 import { fetchAll } from "@/server/fetch-all";
@@ -109,7 +110,7 @@ export async function getNutritionDaily(supabase: SupabaseClient, userId: string
   const PAGE = 1000;
   const meals: Meal[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data: page, error } = await supabase
+    const res = await supabase
       .from("meals")
       .select("id, eaten_on, meal_items(calories, protein_g, carbs_g, fat_g)")
       .eq("user_id", userId)
@@ -120,6 +121,9 @@ export async function getNutritionDaily(supabase: SupabaseClient, userId: string
       .order("eaten_on")
       .order("id")
       .range(from, from + PAGE - 1);
+    // No answer or a 5xx: DatabaseReadError, which a page turns into "try again" (outageOnReadError).
+    assertRead("nutrition_daily", res);
+    const { data: page, error } = res;
     if (error) throw error;
     meals.push(...((page ?? []) as unknown as Meal[]));
     if (!page || page.length < PAGE) break;

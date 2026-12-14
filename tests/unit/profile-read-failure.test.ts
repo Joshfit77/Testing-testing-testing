@@ -48,7 +48,7 @@ vi.mock("@/server/legal", () => ({ hasCurrentAcceptance: vi.fn(async () => true)
 const PAGE = () => new Headers({ "x-request-path": "/home?tab=today" });
 const ACTION = () => new Headers({ "next-action": "7f3a0c1d2e", "x-request-path": "/nutrition" });
 const auth = await import("@/server/auth");
-const { assertRead, isReadOutage, DatabaseReadError } = await import("@/lib/supabase/read-error");
+const { assertRead, isReadOutage, isReadOutageError, DatabaseReadError } = await import("@/lib/supabase/read-error");
 
 const outcome = (p: Promise<unknown>) =>
   p.then(
@@ -76,6 +76,17 @@ describe("requireOnboardedUser when the profile can't be read", () => {
       profileAnswer = { data: null, ...failure };
       // Before: "redirect /onboarding".
       expect(await outcome(auth.requireOnboardedUser())).toBe(`redirect /try-again?next=${encodeURIComponent("/home?tab=today")}`);
+    });
+  }
+
+  // PostgREST answers 401 for a JWT it can't accept (PGRST301/PGRST303: a signing-key change, clock skew) and 403 for a
+  // request its role may not make: neither says whether the row exists. Before: "redirect /onboarding" for every member.
+  for (const status of [401, 403]) {
+    it(`a ${status} (the database didn't accept the request): the "try again" page, never /onboarding`, async () => {
+      profileAnswer = { data: null, error: { message: "JWT expired", code: status === 401 ? "PGRST303" : "42501" }, status };
+      expect(await outcome(auth.requireOnboardedUser())).toBe(`redirect /try-again?next=${encodeURIComponent("/home?tab=today")}`);
+      requestHeaders = ACTION();
+      expect(await outcome(auth.getProfile("u1"))).toBe("error DataUnavailableError");
     });
   }
 
@@ -150,6 +161,26 @@ describe("which failed reads are an outage", () => {
     expect(isReadOutage({ error: null, status: 200 })).toBe(false);
     expect(isReadOutage({ error: { message: "x" }, status: 400 })).toBe(false);
     expect(isReadOutage({ error: { message: "x" }, status: 406 })).toBe(false);
+  });
+  it("an error a loader threw as it got it: no answer, or PostgREST unable to reach the database, is; a 4xx isn't", () => {
+    // As supabase-js builds them: no answer gives an empty code and "<ErrorName>: <message>".
+    expect(isReadOutageError({ message: "AbortError: The database read took longer than 8000 ms", details: "", hint: "", code: "" })).toBe(true);
+    expect(isReadOutageError({ message: "TypeError: fetch failed", details: "", hint: "", code: "" })).toBe(true);
+    expect(isReadOutageError({ message: "Could not connect", code: "PGRST000" })).toBe(true);
+    expect(isReadOutageError({ message: "schema cache", code: "PGRST002" })).toBe(true);
+    expect(isReadOutageError({ message: "canceling statement due to statement timeout", code: "57014" })).toBe(true);
+    expect(isReadOutageError(new DatabaseReadError("dashboard"))).toBe(true);
+    expect(isReadOutageError({ message: "column x does not exist", code: "42703" })).toBe(false);
+    expect(isReadOutageError({ message: "JWT expired", code: "PGRST303" })).toBe(false);
+    expect(isReadOutageError({ message: "Bad Request", code: "" })).toBe(false);
+    expect(isReadOutageError(new Error("something else"))).toBe(false);
+    expect(isReadOutageError(null)).toBe(false);
+  });
+  it("outageOnReadError: such an error is the 'try again' page; anything else is thrown on unchanged", async () => {
+    const noAnswer = { message: "AbortError: The database read took longer than 8000 ms", details: "", hint: "", code: "" };
+    expect(await outcome(auth.outageOnReadError(noAnswer))).toBe(`redirect /try-again?next=${encodeURIComponent("/home?tab=today")}`);
+    const refused = { message: "column x does not exist", code: "42703" };
+    expect(await auth.outageOnReadError(refused).catch((e: unknown) => e)).toBe(refused);
   });
   it("assertRead throws only for an outage, naming the scope and nothing else", () => {
     expect(() => assertRead("dashboard", { error: null, status: 200 }, { error: { message: "x" }, status: 400 })).not.toThrow();

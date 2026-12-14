@@ -28,6 +28,27 @@ export function isReadOutage(result: ReadResult): boolean {
   return typeof status !== "number" || status === 0 || status >= 500;
 }
 
+/**
+ * PostgREST's own answers when it can't reach or use the database: PGRST000-PGRST003 (no connection, a failed
+ * connection, the schema cache not loaded, no pooled connection in time; 503/504) and 57014 (a statement cancelled by
+ * the database's time limit; 500).
+ */
+const OUTAGE_CODES = new Set(["PGRST000", "PGRST001", "PGRST002", "PGRST003", "57014"]);
+
+/**
+ * Whether an error a loader threw as it got it (`if (error) throw error`, where the status is no longer known) is a
+ * read outage: the shape supabase-js gives a request that got no answer (a network error or the read deadline: an empty
+ * `code` and a message "<ErrorName>: ...", which no answer from PostgREST has), one of OUTAGE_CODES, or DatabaseReadError.
+ * Anything else (a 4xx, a coding mistake) is not.
+ */
+export function isReadOutageError(err: unknown): boolean {
+  if (err instanceof DatabaseReadError) return true;
+  if (!err || typeof err !== "object") return false;
+  const { code, message } = err as { code?: unknown; message?: unknown };
+  if (typeof code === "string" && OUTAGE_CODES.has(code)) return true;
+  return code === "" && typeof message === "string" && /^[A-Za-z]*Error: /.test(message);
+}
+
 /** Throws DatabaseReadError when any of the results is a read that failed for an outage (isReadOutage). */
 export function assertRead(scope: string, ...results: ReadResult[]): void {
   const failed = results.find(isReadOutage);

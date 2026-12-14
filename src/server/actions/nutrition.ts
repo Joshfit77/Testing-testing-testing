@@ -7,7 +7,7 @@ import { actionError, actionInvalid, actionOk, type ActionState } from "@/lib/ac
 import { DIET_TYPES, DIETS } from "@/lib/domain/diets";
 import { rateTowardGoal, type WeeklyRateKg } from "@/lib/domain/calorie-budget";
 import { budgetSettingsSchema, customFoodSchema, mealTypeSchema, nutritionGoalsSchema, savedMealSchema, waterSchema } from "@/lib/validation/schemas";
-import { assertFeature, AuthUnavailableError, EntitlementError, requireUser } from "@/server/auth";
+import { assertFeature, AuthUnavailableError, DataUnavailableError, EntitlementError, requireUser } from "@/server/auth";
 import { OffUnavailableError } from "@/server/services/open-food-facts";
 import { basisFromLegacyItem, correctedEntry, sanitizeBasis, typedEntryBasis } from "@/lib/domain/food-basis";
 import { amountFields, pickedFoodSchema, resolvePickedFood } from "@/server/services/food-resolve";
@@ -28,6 +28,8 @@ async function nutritionCtx() {
 }
 
 function guard(err: unknown, scope: string): ActionState {
+  // The member's data couldn't be read (checked before the sign-in case, which it extends): nothing was saved.
+  if (err instanceof DataUnavailableError) return actionError("Couldn't load your account just now (you're still signed in). Nothing was saved. Please try again in a moment.");
   // Supabase Auth couldn't be reached: the member is still signed in, and nothing was saved.
   if (err instanceof AuthUnavailableError) return actionError("Couldn't check your sign-in just now (you're still signed in). Nothing was saved. Please try again in a moment.");
   if (err instanceof EntitlementError) return actionError("Food logging isn't available on your account right now.");
