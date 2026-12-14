@@ -85,6 +85,40 @@ describe("the agent instructions", () => {
   });
 });
 
+describe("the Biblical AI readiness documents", () => {
+  // An outside reader starts at the top of these two documents, so the top must give the current, independent
+  // figures (Stage D is the latest independent validation), not the better-looking earlier development figures.
+  const docs = ["docs/biblical-ai/READINESS.md", "docs/biblical-ai/RETRIEVAL.md"];
+  const firstSection = (text: string) => {
+    const start = text.indexOf("\n## ");
+    const next = text.indexOf("\n## ", start + 1);
+    return text.slice(start, next < 0 ? undefined : next);
+  };
+
+  it.each(docs)("%s opens with a dated current-figures block naming Stage D as the latest independent evidence", (file) => {
+    const block = firstSection(read(file));
+    expect(block).toMatch(/^\n## Current figures \(\d{1,2} [A-Z][a-z]+ \d{4}\)/);
+    expect(block).toMatch(/\*\*Stage D is the latest independent evidence\*\*/);
+    expect(block).toContain("91 of 227");
+    expect(block).toMatch(/90%/);
+    expect(block).toMatch(/planner off/i);
+    expect(block).toMatch(/planner on/i);
+  });
+
+  it("does not call the work complete or the founder decisions open once they are decided", () => {
+    const readiness = read("docs/biblical-ai/READINESS.md");
+    expect(readiness).not.toMatch(/engineering is complete and tested/i);
+    const row = (id: string) => readiness.split("\n").find((l) => l.startsWith(`| ${id} |`)) ?? "";
+    if (/\*\*Decided \(4 December 2026\)\.\*\* The founder approved all three/.test(read("docs/biblical-ai/PRODUCT_DECISIONS.md"))) {
+      expect(row("G-18")).not.toMatch(/Three open/);
+      expect(row("G-18")).toMatch(/Decided/);
+    }
+    // The retrieval gate states the independent figure and where the planner is on, not only "the planner is off".
+    expect(row("G-26")).toContain("Stage D");
+    expect(row("G-26")).toMatch(/private preview/);
+  });
+});
+
 describe("the phone checklists", () => {
   it("number each test once, so a result or a reference names one row", () => {
     for (const file of ["docs/production-consolidation/ANDROID_DEVICE_TESTING.md", "docs/production-consolidation/IPHONE_DEVICE_TESTING.md"]) {

@@ -7,12 +7,28 @@ was tested live afterwards** (fifth round, below, and EVAL_FINDINGS.md "Phase 5"
 applied (`reviews/`), which is not that review. Nothing here is human approval of any kind. Spent on Biblical AI
 evaluation in total: $10.7202 (the first $10 budget plus $1.4295 of a further $2.00 the owner approved).
 
-## Summary
+## Current figures (14 December 2026)
+
+**Stage D is the latest independent evidence** (`docs/phase-5/STAGE-D-RESULTS.md`): on 62 questions drawn from the
+sealed validation set, answered live with the planner off, the model was given **91 of 227 key passages (40%)**. The
+target stays 90%; it is **not met on any set**, development included. The rounds below are earlier and were measured
+mostly on sets that were tuned on or already seen; read their figures as history, not as current performance.
+
+| Key passages given to the model | Development (tuned on) | Independent |
+| --- | --- | --- |
+| Planner off (the app's setting for members) | 439 of 694 (63.3%), development set, re-run with no model on 14 December 2026 (Stage N part A: the same 63.3%); set K 41.7% | **Stage D: 91 of 227 (40%)**; earlier independent and blind sets 47.4% to 67.2% (Stage N part A) |
+| Planner on (retrieval only, live planner suggestions) | 85.6% development; set K 62.9% (Stage N part A) | 78.6% to 86.9% on earlier independent and blind sets (Stage N part A); never measured on a sealed set |
+
+In complete live answers (Stage N part B, set K, 18 questions) the key passages given in the answer rose from 25 of 66
+(38%) with the planner off to 39 of 66 (59%) with it on. Accuracy and completeness are in READINESS.md ("Current
+figures"): AI-judged only, below target, and not yet judged by a qualified reviewer.
+
+## Summary (third round, 2026-11-30)
 
 | Question | Answer |
 |---|---|
 | Does the planner work? | **Yes, on retrieval.** Key-passage recall on a fresh blind set (E, 160 questions written by a separate agent and frozen unread before the test, measured once): **51.7% → 84.2%**; independent set 62.3% → 86.5%; development set 61.5% → 85.9%. Ranking and precision rose too, with the same passage budget (below) |
-| Is recall at 90%? | **No: 84–87%.** A second careful annotator, choosing from memory, covered 89.4% of a key; the planner alone reaches 83.3–83.5%. The combination is close to what agreement between careful people allows against one answer key |
+| Is recall at 90%? | **No.** In this round, with the planner, 84–87% on the development, independent and blind E sets; on the latest independent evidence (Stage D, planner off) 40%, above. A second careful annotator, choosing from memory, covered 89.4% of a key; the planner alone reaches 83.3–83.5%. The combination is close to what agreement between careful people allows against one answer key |
 | Cost and speed | $0.000124 a question (773 input and 92 output tokens on Haiku); median 0.78 s, 90th percentile 0.88 s, added before the answer starts. 57 of 4,462 suggestions (1.3%) were not real BSB passages and were dropped; the text always comes from the BSB |
 | Is it on? | **Not for members.** Biblical AI stays off for members, and `BIBLICAL_AI_PASSAGE_PLANNER` stays off in production builds. Since 10 December 2026 (founder's approval) the planner is on by default in local development (`next dev`) and in evaluation runs (`--no-planner` to leave it out), and on in the private preview. The owner has approved switching it on together with Biblical AI once the engineering, answer-quality and human theological approval requirements are met |
 | Without the planner | 52–63% on independent questions; more passages can't fix it (a budget 2.5 times larger reaches only 67.9%). The limit is knowledge of which passages answer which questions, which the planner supplies |
