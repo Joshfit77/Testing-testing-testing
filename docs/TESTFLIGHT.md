@@ -112,44 +112,37 @@ CAP_ALLOW_CLEARTEXT=true` (local testing only).
     `webContentsDebuggingEnabled` in `capacitor.config.json`).
 - **app-in-simulator**: builds and serves the full web app on the build Mac, points the iPhone app at it, opens it
   once in an iPhone simulator (the first launch after installing is slow on CI), waits for the machine to settle,
-  then runs XCUITest (`scripts/ios-verify`): a fresh launch left alone is filmed, Enter Narrow Gate is pressed
-  (timed from the opening's first frame: see below), the app is relaunched (the opening must replay, with
-  Matthew 7:13–14), Skip intro is tapped, and the app returns from the background (it must not replay). The log
-  ends with the test results, each frame's brightness, a coarse text picture of key frames and one CHECK line per
+  then runs XCUITest (`scripts/ios-verify`): a fresh launch is left alone for 8 s and filmed (the gate must still be
+  waiting with its door shut: no open door and no light, the door's button and Skip intro still there, the welcome
+  page not reached), then the door is tapped (the door open with its light, the light, then the welcome page);
+  another launch presses Enter Narrow Gate (it must play the door too); the app is relaunched (the opening must
+  replay, with Matthew 7:13–14), Skip intro is tapped, and the app returns from the background (it must not
+  replay); a last launch goes to the background while the gate waits (on return it has faded away). The log ends
+  with the test results, each frame's brightness, a coarse text picture of key frames and one CHECK line per
   filmed step; screenshots and contact sheets are in the `opening-in-simulator` artifact.
 - **webkit**: the opening and navigation browser tests in WebKit (Safari's engine) at iPhone 15 size, signed in
   against a throwaway local Supabase.
 
-### Why the opening checks are timed the way they are
+### Why the opening checks are not timed
 
-Shared CI machines have no GPU, so the opening is drawn in software and everything that touches the app while it
-animates is slow: a Simulator screenshot takes 0.3–2.5 s, a synthesized tap lands 0.3–1.8 s after it is sent, and
-WebKit can go over a second without drawing a frame. The opening itself is untouched; the checks are built around
-those delays:
+The opening waits at the shut door until it is tapped, so no check has to race it. Shared CI machines have no GPU,
+so the opening is drawn in software and everything that touches the app while it animates is slow: a Simulator
+screenshot takes 0.3–2.5 s and WebKit can go over a second without drawing a frame. The checks are built around
+that:
 
-- Enter Narrow Gate rises in 2.15 s into the opening, the opening moves on by itself at 3.85 s and is gone at
-  5.05 s. The Simulator test does not wait for a screenshot to show the risen button (that put the tap after the
-  window on a slow machine): it films the launch with cheap frames of the blank page, takes the opening's first
-  painted frame as its clock (or the moment a blank capture stalls because the simulator is painting those first
-  frames), and sends the tap 2.0 s after it, at the place the fresh launch's film showed the button. Frames are
-  decoded in the background, so a film runs at the pace of the screenshot call alone. The frame right after the
-  press must show the door open with its light, so a tap that lands after the opening moved on by itself fails
-  and XCTest retries it; then the opening must end and the welcome page appear. The light after the press counts
-  as proof of the move only when it comes within 3.9 s of the opening's first frame, before the opening's own
-  move could have brightened the screen; a later light, or screenshots too slow to catch it, is said so in the
-  log (a `1-nolight.txt` note and the CHECK verdict) rather than passed or failed blindly.
-- The fresh launch measures the machine. The simulator's screenshot service can stall for seconds while the
-  opening's heavy first frames render, and the opening goes on meanwhile: when no frame could be taken while the
-  door stood open, the fresh launch says so (a `0-stall.txt` note and a warning) instead of failing, since Skip
-  intro's presence and the opening's end are still checked through the accessibility tree. The Enter check then
-  runs only when that film caught the door open and a screenshot call takes under 0.9 s; otherwise a film cannot time the press or catch the half second of light,
-  and the check is skipped with the measured reason (an XCTest skip, a `::warning::` line and a SKIPPED
-  verdict). The relaunch and background checks always run, and the move into the light is checked frame by
-  frame in WebKit. Frames of retried attempts are kept under `earlier-attempts/` in the artifact.
-- The WebKit test films the move into the light from inside the page, frame by frame from the press itself, so
-  slow round trips between Playwright and the browser cannot miss the 0.9 s push; it still requires the scene to
-  grow past 2.5x and the light to fill the screen. When the machine draws no frame before the opening's own 1.5 s
-  safety timer closes the overlay, the test fails and Playwright retries it on a fresh page, reporting it as flaky.
+- The door's button ("Open the narrow gate") is static, so it is found in the accessibility tree as soon as the gate
+  shows. Enter Narrow Gate rises in with an animated visibility that WebKit does not report to the accessibility
+  tree, so it is found on a screenshot, with no time pressure.
+- A shut-door frame is about as bright as the welcome page, so "still waiting" is proved by the accessibility tree
+  and by the absence of open-door and light frames, never by brightness alone.
+- After a tap, the 1.6 s swing and the second of light are filmed at the pace of the screenshot call (frames are
+  decoded in the background). On a machine whose screenshot calls take over 0.6 s that film cannot catch them: the
+  test says so (a `0-nolight.txt` or `1-nolight.txt` note, a `::warning::` line) and the tap is still checked
+  through the accessibility tree (the door's button gone, Start free there). The swing is checked frame by frame in
+  WebKit. Frames of retried attempts are kept under `earlier-attempts/` in the artifact.
+- The WebKit test films the door and the move into the light from inside the page, frame by frame from the tap, so
+  slow round trips between Playwright and the browser cannot miss them; it requires the door to be caught part-way
+  open, to be fully open before the camera moves, the scene to grow past 2.5x and the light to fill the screen.
 - The job waits for the Mac's CPU to be mostly idle before the warm-up launch and again before the tests.
 
 Signed-in screens (tabs, workouts, Food IQ, AI coach, GPS) are covered by the full browser suite

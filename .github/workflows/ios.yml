@@ -5,9 +5,9 @@ name: iOS
 # 1) checks — "Run workflow" with job = checks (manual only). No Apple account needed.
 #    - compile: the iPhone project compiles (offline edition, unsigned).
 #    - app-in-simulator: the FULL online app is built and served on the build Mac, the iPhone app is pointed at it
-#      and run in the iOS Simulator, and an XCUITest (scripts/ios-verify) films a fresh launch left alone, taps Enter
-#      Narrow Gate, relaunches the app, and checks the opening doesn't replay when the app returns from the
-#      background. The log ends with a CHECK line per filmed step; screenshots are in the "opening-in-simulator"
+#      and run in the iOS Simulator, and an XCUITest (scripts/ios-verify) films a fresh launch left alone for 8 s (the
+#      gate must wait with its door shut), taps the door, taps Enter Narrow Gate on another launch, relaunches the
+#      app, and checks the opening doesn't replay when the app returns from the background. The log ends with a CHECK line per filmed step; screenshots are in the "opening-in-simulator"
 #      artifact.
 #    - webkit: the opening and navigation browser tests in WebKit (Safari's engine) at iPhone size, signed in
 #      against a local Supabase.
@@ -277,13 +277,13 @@ jobs:
           done
           if [ "$quiet" -ge 3 ]; then msg="settled after about $((i * 2)) s (CPU idle ${idle}%)"; else msg="still busy after about $((i * 2)) s (CPU idle ${idle}%); carrying on"; fi
           echo "$msg"; echo "$(date +%T) After the warm-up launch: $msg" >> "$RUNNER_TEMP/machine.log"
-      - name: Launch, Enter Narrow Gate, relaunch, return from the background (XCUITest)
+      - name: Launch and wait at the shut door, tap the door, Enter Narrow Gate, relaunch, return from the background (XCUITest)
         run: |
           brew install xcodegen
           cd scripts/ios-verify
           xcodegen generate
           set +e
-          # A shared CI simulator can be slow enough to miss the opening's few seconds: retry a failed test up to twice.
+          # A shared CI simulator can be slow enough to stall a film or a tap: retry a failed test up to twice.
           TEST_RUNNER_SHOTS_DIR="$GITHUB_WORKSPACE/sim-shots" xcodebuild test -project GateCheck.xcodeproj -scheme GateCheck \
             -destination "id=$UDID" -resultBundlePath "$RUNNER_TEMP/GateCheck.xcresult" \
             -retry-tests-on-failure -test-iterations 3 > "$RUNNER_TEMP/xcodebuild-test.log" 2>&1

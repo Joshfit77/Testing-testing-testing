@@ -72,8 +72,8 @@ screen recordings).
 
 - **Skip and return:** open the list and tap any stop. If you wander off the path (a screen that isn't a stop), the
   panel says so and offers "Back to *n*. *stop*".
-- **The opening plays once per browser tab**, at the start, not again on every reload. Stop 1 (**Play the opening**)
-  plays it again on purpose.
+- **The opening plays on every full load**, as in the app: the gate waits with the door shut until you tap it (or
+  Enter Narrow Gate, or Skip intro). Stop 1 (**Opening gate**) reloads Home to show it again.
 - **Recovering from a mistake:** a wrong tap is undone with Back or the list. If sample data got changed (a workout
   saved, a reading marked), tap **Reset demo** in the demo bar (or run `npm run demo:reset` in Terminal and tap
   **Explore with sample data** again).

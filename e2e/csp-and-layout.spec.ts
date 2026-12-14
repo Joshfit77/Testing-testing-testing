@@ -39,7 +39,7 @@ test.describe("Content-Security-Policy with a per-request nonce", () => {
     expect(nonces.size).toBe(5);
     // The root layout's inline script ran before the first paint: it decides whether the opening plays.
     await page.goto("/");
-    await expect(page.locator("html")).toHaveAttribute("data-intro", /^(play|off|done|entering|leaving)$/);
+    await expect(page.locator("html")).toHaveAttribute("data-intro", /^(play|opening|off|done|entering|leaving)$/);
   });
 
   test("script injected into a page's HTML doesn't run, while the page's own scripts do", async ({ page }) => {
@@ -62,7 +62,7 @@ test.describe("Content-Security-Policy with a per-request nonce", () => {
     expect(flags).toEqual([undefined, undefined, undefined, undefined]);
     expect((await violations()).filter((v) => v.startsWith("script-src-elem inline") || v.startsWith("script-src-attr inline") || v.startsWith("script-src inline")).length).toBeGreaterThan(0);
     // The page's own scripts still ran: the root layout's inline script set its attribute, and the framework started.
-    await expect(page.locator("html")).toHaveAttribute("data-intro", /^(play|off|done|entering|leaving)$/);
+    await expect(page.locator("html")).toHaveAttribute("data-intro", /^(play|opening|off|done|entering|leaving)$/);
     await page.waitForFunction(() => Boolean((window as unknown as { next?: { version?: string } }).next?.version));
   });
 

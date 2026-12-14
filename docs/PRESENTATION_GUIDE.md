@@ -9,8 +9,9 @@ How to present Narrow Gate Fitness with the interactive demo: the real app in de
 ## Before you present
 
 1. `npm run demo` (or `npm run demo:reset` if the demo is already running and you've practised on it).
-2. Open **a new browser window** at http://localhost:3000. The opening plays once per tab, so a fresh tab gives you
-   the opening at the start and never again mid-talk.
+2. Open **a new browser window** at http://localhost:3000. The opening plays on every full load: the gate waits with
+   its door shut until you tap the door (or Enter Narrow Gate), or Skip intro. Avoid reloading mid-talk, or tap Skip
+   intro if you do.
 3. For a phone-sized view on a Mac: Safari › Develop › Enter Responsive Design Mode › iPhone. For a projector, desktop
    width works too; every stop has been checked at both sizes.
 4. Turn on Do Not Disturb. Close other tabs.
@@ -233,7 +234,7 @@ Hide the presenter panel (✕) for recordings; keep the demo bar visible.
 | Wrong screen | The panel's **Back**, or the list icon › the stop |
 | Off the path | "Back to *n*. *stop*" in the panel |
 | Data changed during a run-through | `npm run demo:reset`, then **Explore with sample data** |
-| The opening didn't play | Panel › list › **1. Opening gate** (or open a new tab) |
+| The opening didn't play | Panel › list › **1. Opening gate** (or reload the page) |
 | Signed out after a reset | **Explore with sample data** |
 | Need to switch from the new member back to the sample member | Profile › **Sign out** › **Explore with sample data** |
 | "This device is set to …" on Notifications | The sample member's time zone is US Eastern; leave it, or tap to use the Mac's |

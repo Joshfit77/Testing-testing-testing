@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight, ListOrdered, Play, Presentation, Undo2, X } 
 import { cn } from "@/lib/utils";
 import {
   currentStep,
-  DEMO_INTRO_SHOWN_KEY,
   PRESENTER_STEP_KEY,
   PRESENTER_STEPS,
   PRESENTER_VIEW_KEY,
@@ -96,9 +95,8 @@ export function PresenterPanel() {
     write(PRESENTER_STEP_KEY, String(s.n));
   };
   const playOpening = () => {
-    write(DEMO_INTRO_SHOWN_KEY, null);
     write(PRESENTER_STEP_KEY, "1");
-    // A full load, so the opening plays as it does when the app is launched.
+    // A full load, so the opening plays (and waits at the shut door) as it does when the app is launched.
     window.location.assign("/home");
   };
 

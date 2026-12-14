@@ -1,5 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { currentStep, DEMO_INTRO_ONCE_SCRIPT, DEMO_INTRO_SHOWN_KEY, PRESENTER_STEPS, STEP_COUNT } from "@/lib/demo/presenter";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import * as presenter from "@/lib/demo/presenter";
+import { currentStep, PRESENTER_STEPS, STEP_COUNT } from "@/lib/demo/presenter";
 
 describe("presenter path", () => {
   it("has the 20 stops in the agreed order", () => {
@@ -56,31 +59,29 @@ describe("presenter path", () => {
   });
 });
 
-describe("demo opening plays once per tab", () => {
-  const run = () => new Function(DEMO_INTRO_ONCE_SCRIPT)();
-  beforeEach(() => {
-    window.sessionStorage.clear();
-    delete document.documentElement.dataset.intro;
+// The demo used to play the opening once per browser tab (a sessionStorage key checked by a second head script). It
+// now plays on every full load, as in the app (docs/OPENING.md): nothing in the app may turn it off for a demo.
+describe("demo opening plays on every full load", () => {
+  const sources = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : /\.(tsx?|mjs|js)$/.test(e.name) ? [join(dir, e.name)] : []));
+
+  it("the root layout inlines only the preferences and opening scripts: no demo once-per-tab script", () => {
+    const layout = readFileSync("src/app/layout.tsx", "utf8");
+    expect(layout).not.toMatch(/DEMO_INTRO_ONCE|introShown|isDemoMode/);
+    expect(layout.match(/dangerouslySetInnerHTML/g)).toHaveLength(2);
+    expect(Object.keys(presenter)).not.toContain("DEMO_INTRO_ONCE_SCRIPT");
+    expect(Object.keys(presenter)).not.toContain("DEMO_INTRO_SHOWN_KEY");
   });
 
-  it("lets the first opening play and remembers it", () => {
-    document.documentElement.dataset.intro = "play";
-    run();
-    expect(document.documentElement.dataset.intro).toBe("play");
-    expect(window.sessionStorage.getItem(DEMO_INTRO_SHOWN_KEY)).toBe("1");
+  it("no source file reads or writes the old once-per-tab key or changes the opening's decision", () => {
+    const offenders = sources("src").filter((f) => {
+      const text = readFileSync(f, "utf8");
+      return text.includes("ngf.demo.introShown") || (f !== join("src", "lib", "opening.ts") && /dataset\.intro\s*=[^=]|data-intro"?\s*,\s*"off"/.test(text));
+    });
+    expect(offenders).toEqual([]);
   });
 
-  it("turns it off on later loads in the same tab", () => {
-    window.sessionStorage.setItem(DEMO_INTRO_SHOWN_KEY, "1");
-    document.documentElement.dataset.intro = "play";
-    run();
-    expect(document.documentElement.dataset.intro).toBe("off");
-  });
-
-  it("leaves pages where the opening was already off alone, and doesn't use up the one showing", () => {
-    document.documentElement.dataset.intro = "off";
-    run();
-    expect(document.documentElement.dataset.intro).toBe("off");
-    expect(window.sessionStorage.getItem(DEMO_INTRO_SHOWN_KEY)).toBeNull();
+  it("the presenter's first stop says the gate waits for a tap on the door", () => {
+    expect(PRESENTER_STEPS[0]!.show).toMatch(/tap the door/i);
   });
 });

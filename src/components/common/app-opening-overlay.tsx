@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { NarrowGateOpening } from "@/components/common/narrow-gate-opening";
 
-const playing = (state: string | undefined) => state === "play" || state === "entering" || state === "leaving";
+const playing = (state: string | undefined) => state === "play" || state === "opening" || state === "entering" || state === "leaving";
 
 /**
  * The full-screen opening, rendered by the root layout on every page. It is hidden unless the inline head script
  * (src/lib/opening.ts) set <html data-intro="play"> for this load, so it shows from the very first paint, and the
- * root layout keeps it mounted across in-app navigation, so tab switches never replay it. While it plays, the page
- * beneath is inert and focus is inside the dialog; when the script marks it done, it removes itself.
+ * root layout keeps it mounted across in-app navigation, so tab switches never replay it. It waits at the shut door
+ * until the door (or Enter Narrow Gate) is tapped. While it shows, the page beneath is inert and focus is inside the
+ * dialog (on the dialog itself, so no focus ring is drawn at launch); when the script marks it done, it removes itself.
  */
 export function AppOpeningOverlay({ verse, translation }: { verse: string; translation: string }) {
   const [mounted, setMounted] = useState(true);
@@ -22,13 +23,25 @@ export function AppOpeningOverlay({ verse, translation }: { verse: string; trans
       setMounted(false);
       return;
     }
-    const beneath = Array.from(document.body.children).filter((el): el is HTMLElement => el instanceof HTMLElement && el !== overlay && !el.contains(overlay));
-    const wasInert = beneath.map((el) => el.inert);
-    for (const el of beneath) el.inert = true;
+    // The gate waits for a tap, for as long as it takes, so anything added to the page meanwhile (a portal, the
+    // route announcer) is made inert too, and each element gets back exactly what it had.
+    const wasInert = new Map<HTMLElement, boolean>();
+    const hide = (els: Iterable<Node>) => {
+      for (const el of els) {
+        if (!(el instanceof HTMLElement) || el === overlay || el.contains(overlay) || wasInert.has(el)) continue;
+        wasInert.set(el, el.inert);
+        el.inert = true;
+      }
+    };
+    hide(Array.from(document.body.children));
+    const added = new MutationObserver((records) => records.forEach((r) => hide(Array.from(r.addedNodes))));
+    added.observe(document.body, { childList: true });
     if (!overlay.contains(document.activeElement)) overlay.focus({ preventScroll: true });
     const restore = () => {
       observer.disconnect();
-      beneath.forEach((el, i) => (el.inert = wasInert[i] ?? false));
+      added.disconnect();
+      wasInert.forEach((was, el) => (el.inert = was));
+      wasInert.clear();
     };
     const observer = new MutationObserver(() => {
       if (playing(root.dataset.intro)) return;
@@ -43,7 +56,8 @@ export function AppOpeningOverlay({ verse, translation }: { verse: string; trans
   // Keep Tab inside the dialog (the page beneath is inert, but focus could otherwise leave for the browser's UI).
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Tab") return;
-    // Only the buttons that are showing (Enter Narrow Gate appears a couple of seconds in).
+    // Only the buttons that are showing (Skip, the door, and Enter Narrow Gate once it has risen in).
+    // Escape, Skip, the door and Enter all lead out, so the keyboard is never trapped.
     const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button")).filter((b) => getComputedStyle(b).visibility !== "hidden");
     const first = buttons[0];
     const last = buttons[buttons.length - 1];
@@ -59,7 +73,7 @@ export function AppOpeningOverlay({ verse, translation }: { verse: string; trans
 
   if (!mounted) return null;
   return (
-    <div ref={ref} className="ngo" role="dialog" aria-modal="true" aria-label="Narrow Gate Fitness opening" aria-describedby="ngo-verse" tabIndex={-1} onKeyDown={onKeyDown} data-testid="opening-overlay">
+    <div ref={ref} className="ngo" role="dialog" aria-modal="true" aria-label="Narrow Gate Fitness opening" aria-describedby="ngo-verse ngo-hint" tabIndex={-1} onKeyDown={onKeyDown} data-testid="opening-overlay">
       <NarrowGateOpening verse={verse} translation={translation} />
     </div>
   );

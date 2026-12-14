@@ -685,8 +685,8 @@ address" (setup guide §14).
 
 **7.5 First-launch checks (about 15 minutes).** *Who: tester.*
 
-1. **Opening:** a black splash, then the opening once, with Skip and Enter Narrow Gate working. Later launches behave
-   as designed.
+1. **Opening:** a black splash, then the gate with its door shut, waiting; tapping the door opens it and enters
+   (Enter Narrow Gate and Skip intro also work). Later launches behave as designed.
 2. **Sign up** with a new email:
    - the confirmation email arrives;
    - its link opens in **Safari**, not in the app (there are no universal links), and lands on onboarding there;

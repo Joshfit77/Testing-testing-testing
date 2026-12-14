@@ -4,9 +4,11 @@ import {
   NATIVE_APP_UA_TOKEN,
   OPENING_ART_WAIT_MS,
   OPENING_AWAY_MS,
-  OPENING_FALLBACK_MS,
+  OPENING_DOOR_MS,
+  OPENING_ENTER_MS,
   OPENING_IMAGES,
   OPENING_LAUNCH_COOKIE,
+  OPENING_LEAVE_MS,
   OPENING_SCRIPT,
   OPENING_TEST_FLAG,
   type OpeningEnv,
@@ -27,11 +29,11 @@ function fakeEl(computed: Record<string, string>) {
 }
 
 /** Runs the real inline head script against a fake page and returns its state machine. */
-function runScript(env: OpeningEnv, opts: { cookie?: string; door?: ReturnType<typeof fakeEl>; light?: ReturnType<typeof fakeEl> } = {}) {
+function runScript(env: OpeningEnv, opts: { cookie?: string; door?: ReturnType<typeof fakeEl>; light?: ReturnType<typeof fakeEl>; motion?: string; prefersReduced?: boolean } = {}) {
   const keys = Object.keys(env.storage);
   const listeners: Record<string, Listener[]> = {};
   const timers: { fn: () => void; ms: number }[] = [];
-  const documentElement = { dataset: {} as Record<string, string> };
+  const documentElement = { dataset: (opts.motion ? { motion: opts.motion } : {}) as Record<string, string> };
   const images: { src: string; onload?: () => void; onerror?: () => void }[] = [];
   class FakeImage {
     src = "";
@@ -61,6 +63,7 @@ function runScript(env: OpeningEnv, opts: { cookie?: string; door?: ReturnType<t
   const window = {
     localStorage: { length: keys.length, key: (i: number) => keys[i] ?? null, getItem: (k: string) => env.storage[k] ?? null },
     Image: FakeImage,
+    matchMedia: (q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)" && !!opts.prefersReduced }),
   };
   const getComputedStyle = (el: ReturnType<typeof fakeEl>) => el.computed;
   const realNow = Date.now;
@@ -81,6 +84,7 @@ function runScript(env: OpeningEnv, opts: { cookie?: string; door?: ReturnType<t
   const fire = (type: string, e: Parameters<Listener>[0]) => listeners[type]?.forEach((fn) => fn(e));
   return {
     state: () => documentElement.dataset.intro,
+    door: () => documentElement.dataset.introDoor,
     art: () => documentElement.dataset.introArt,
     fire,
     timers,
@@ -179,34 +183,43 @@ it("recognises the app by the same user-agent token the native shells add", () =
   expect(readFileSync("capacitor.config.ts", "utf8")).toContain(`appendUserAgent: "${NATIVE_APP_UA_TOKEN}"`);
 });
 
-describe("opening: how it ends", () => {
+describe("opening: it waits at the shut door, and the door is the way in", () => {
   const dismiss = { closest: (sel: string) => (sel === "[data-intro-dismiss]" ? {} : null) };
   const enter = { closest: (sel: string) => (sel === "[data-intro-enter]" ? {} : null) };
+  const door = { closest: (sel: string) => (sel === "[data-intro-open]" ? {} : null) };
   const elsewhere = { closest: () => null };
+  const matrix = (deg: number) => {
+    const r = (deg * Math.PI) / 180;
+    return `matrix3d(${Math.cos(r)}, 0, ${-Math.sin(r)}, 0, 0, 1, 0, 0, ${Math.sin(r)}, 0, ${Math.cos(r)}, 0, 0, 0, 0, 1)`;
+  };
 
-  it("loads the gate's pictures only when it is going to play, and waits for them before the sequence starts", () => {
+  it("loads the gate's pictures only when it is going to play, waits for them, and then waits for a tap: no timer ends it", () => {
     const s = runScript(env("/home"));
     expect(s.images.map((im) => im.src)).toEqual(OPENING_IMAGES);
-    // Held on black until the pictures have arrived: the fallback timer for the end isn't running yet.
     expect(s.art()).toBe("loading");
-    expect(s.timers.some((t) => t.ms === OPENING_FALLBACK_MS)).toBe(false);
     s.loadAll();
     expect(s.art()).toBe("ready");
-    expect(s.timers.filter((t) => t.ms === OPENING_FALLBACK_MS)).toHaveLength(1);
+    expect(s.state()).toBe("play");
+    // Every timer scheduled before a tap is the art wait, and running them all leaves it waiting at the shut door.
+    expect(s.timers.length).toBeGreaterThan(0);
+    expect(s.timers.every((t) => t.ms === OPENING_ART_WAIT_MS)).toBe(true);
+    s.timers.forEach((t) => t.fn());
+    expect(s.state()).toBe("play");
+    expect(s.door()).toBeUndefined();
     expect(runScript(env("/login")).images).toEqual([]);
     expect(runScript(env("/home", { [OPENING_TEST_FLAG]: "1" })).images).toEqual([]);
   });
 
-  it("doesn't wait for slow pictures for long, and draws its own gate if one fails", () => {
+  it("doesn't wait for slow pictures for long, and draws its own gate if one fails; still no timer that ends it", () => {
     const slow = runScript(env("/home"));
     const wait = slow.timers.find((t) => t.ms === OPENING_ART_WAIT_MS)!;
     expect(wait).toBeDefined();
     wait.fn();
     expect(slow.art()).toBe("ready");
-    expect(slow.timers.filter((t) => t.ms === OPENING_FALLBACK_MS)).toHaveLength(1);
-    // A late arrival changes nothing; the sequence started once.
     slow.loadAll();
-    expect(slow.timers.filter((t) => t.ms === OPENING_FALLBACK_MS)).toHaveLength(1);
+    expect(slow.art()).toBe("ready");
+    expect(slow.timers.every((t) => t.ms === OPENING_ART_WAIT_MS)).toBe(true);
+    expect(slow.state()).toBe("play");
 
     const broken = runScript(env("/home"));
     broken.images[1]!.onerror?.();
@@ -215,32 +228,95 @@ describe("opening: how it ends", () => {
     broken.images[0]!.onload?.();
     broken.images[2]!.onload?.();
     expect(broken.art()).toBe("missing");
-    expect(broken.timers.filter((t) => t.ms === OPENING_FALLBACK_MS)).toHaveLength(1);
+    expect(broken.timers.every((t) => t.ms === OPENING_ART_WAIT_MS)).toBe(true);
+    broken.timers.forEach((t) => t.fn());
+    expect(broken.state()).toBe("play");
+    // The drawn door opens the same way when tapped.
+    broken.fire("click", { target: door });
+    expect(broken.state()).toBe("opening");
   });
 
-  it("Enter finishes opening the door and brightening the light from where they are, so the camera never passes a half-open door", () => {
-    const angle = 55;
-    const rad = (angle * Math.PI) / 180;
-    const door = fakeEl({ transform: `matrix3d(${Math.cos(rad)}, 0, ${-Math.sin(rad)}, 0, 0, 1, 0, 0, ${Math.sin(rad)}, 0, ${Math.cos(rad)}, 0, 0, 0, 0, 1)` });
+  it.each([
+    ["the door", door],
+    ["Enter Narrow Gate", enter],
+  ])("a tap on %s opens the door; when the swing ends it finishes the door and light from where they are, then moves into the light", (_name, target) => {
+    const doorEl = fakeEl({ transform: matrix(55) });
     const light = fakeEl({ opacity: "0.6" });
-    const s = runScript(env("/home"), { door, light });
+    const s = runScript(env("/home"), { door: doorEl, light });
     s.loadAll();
-    s.fire("click", { target: { closest: (sel: string) => (sel === "[data-intro-enter]" ? {} : null) } });
+    s.fire("click", { target });
+    expect(s.state()).toBe("opening");
+    expect(s.door()).toBe("open");
+    // Nothing is forced while the door swings by itself (the CSS plays ngs-open).
+    expect(doorEl.animated).toHaveLength(0);
+    s.fire("animationend", { animationName: "ngs-shade" });
+    expect(s.state()).toBe("opening");
+    s.fire("animationend", { animationName: "ngs-open" });
     expect(s.state()).toBe("entering");
-    expect(door.style.animation).toBe("none");
-    expect(door.animated).toHaveLength(1);
-    expect(door.animated[0]!.keyframes).toEqual([{ transform: "rotateY(55.00deg)" }, { transform: "rotateY(80deg)" }]);
-    expect(door.animated[0]!.duration).toBeLessThan(400);
+    expect(doorEl.style.animation).toBe("none");
+    expect(doorEl.animated).toHaveLength(1);
+    expect(doorEl.animated[0]!.keyframes).toEqual([{ transform: "rotateY(55.00deg)" }, { transform: "rotateY(80deg)" }]);
+    expect(doorEl.animated[0]!.duration).toBeLessThan(400);
     expect(light.animated[0]!.keyframes).toEqual([{ opacity: 0.6 }, { opacity: 1 }]);
+    s.fire("animationend", { animationName: "ngo-enter-out" });
+    expect(s.state()).toBe("done");
+
     // A door already open is left as it is.
-    const open = fakeEl({ transform: `matrix3d(${Math.cos(1.396)}, 0, ${-Math.sin(1.396)}, 0, 0, 1, 0, 0, ${Math.sin(1.396)}, 0, ${Math.cos(1.396)}, 0, 0, 0, 0, 1)` });
+    const open = fakeEl({ transform: matrix(79.99) });
     const t = runScript(env("/home"), { door: open, light: fakeEl({ opacity: "1" }) });
     t.loadAll();
-    t.fire("click", { target: { closest: (sel: string) => (sel === "[data-intro-enter]" ? {} : null) } });
+    t.fire("click", { target });
+    t.fire("animationend", { animationName: "ngs-open" });
+    expect(t.state()).toBe("entering");
     expect(open.animated).toHaveLength(0);
   });
 
-  it("coming back from the background mid-opening fades it out instead of resuming; the app starting up doesn't", () => {
+  it("moves on if the end of the swing is never observed, with a timer started by the tap", () => {
+    const s = runScript(env("/home"));
+    s.loadAll();
+    s.fire("click", { target: door });
+    expect(s.state()).toBe("opening");
+    const doorTimer = s.timers.filter((t) => t.ms === OPENING_DOOR_MS + 250);
+    expect(doorTimer).toHaveLength(1);
+    doorTimer[0]!.fn();
+    expect(s.state()).toBe("entering");
+    const enterTimer = s.timers.filter((t) => t.ms === OPENING_ENTER_MS + 300);
+    expect(enterTimer).toHaveLength(1);
+    enterTimer[0]!.fn();
+    expect(s.state()).toBe("done");
+  });
+
+  it("a tap during the art wait starts the art and opens the door", () => {
+    const s = runScript(env("/home"));
+    expect(s.art()).toBe("loading");
+    s.fire("click", { target: door });
+    expect(s.art()).toBe("ready");
+    expect(s.state()).toBe("opening");
+  });
+
+  it.each([
+    ["the in-app setting", { motion: "reduce" }],
+    ["the device setting", { prefersReduced: true }],
+  ])("reduced motion (%s): a tap goes straight to the fade, with no swing and no Web Animation on the door", (_name, opts) => {
+    const doorEl = fakeEl({ transform: "none" });
+    const light = fakeEl({ opacity: "0" });
+    const s = runScript(env("/home"), { door: doorEl, light, ...opts });
+    s.loadAll();
+    expect(s.state()).toBe("play");
+    s.fire("click", { target: door });
+    expect(s.state()).toBe("entering");
+    expect(s.door()).toBeUndefined();
+    expect(doorEl.animated).toHaveLength(0);
+    expect(light.animated).toHaveLength(0);
+    expect(doorEl.style.animation).toBeUndefined();
+    // Enter behaves the same.
+    const t = runScript(env("/home"), { door: fakeEl({ transform: "none" }), light: fakeEl({ opacity: "0" }), ...opts });
+    t.fire("click", { target: enter });
+    expect(t.state()).toBe("entering");
+    expect(t.door()).toBeUndefined();
+  });
+
+  it("coming back from the background while it waits or while the door opens fades it out instead of resuming; the app starting up doesn't", () => {
     const realNow = Date.now;
     try {
       let now = NOW;
@@ -251,6 +327,21 @@ describe("opening: how it ends", () => {
       now += OPENING_AWAY_MS + 500;
       s.setVisibility("visible");
       expect(s.state()).toBe("leaving");
+
+      // Away while the door is opening: it fades out, and the door's timer firing afterwards changes nothing.
+      now = NOW;
+      const o = runScript(env("/home"));
+      o.loadAll();
+      o.fire("click", { target: door });
+      expect(o.state()).toBe("opening");
+      o.setVisibility("hidden");
+      now += OPENING_AWAY_MS + 500;
+      o.setVisibility("visible");
+      expect(o.state()).toBe("leaving");
+      o.timers.find((t) => t.ms === OPENING_DOOR_MS + 250)!.fn();
+      expect(o.state()).toBe("leaving");
+      o.fire("animationend", { animationName: "ngs-open" });
+      expect(o.state()).toBe("leaving");
 
       // A short glance away (under a second) carries on.
       now = NOW;
@@ -271,53 +362,70 @@ describe("opening: how it ends", () => {
     }
   });
 
-  it("Enter Narrow Gate moves into the light, then finishes", () => {
+  it("only the door or Enter opens it; further taps are ignored once the door has started to open", () => {
     const s = runScript(env("/home"));
     expect(s.state()).toBe("play");
     s.fire("click", { target: elsewhere });
     expect(s.state()).toBe("play");
     s.fire("click", { target: enter });
+    expect(s.state()).toBe("opening");
+    s.fire("click", { target: enter });
+    s.fire("click", { target: door });
+    expect(s.state()).toBe("opening");
+    // Exactly one door timer: the second and later taps armed nothing.
+    expect(s.timers.filter((t) => t.ms === OPENING_DOOR_MS + 250)).toHaveLength(1);
+    s.fire("animationend", { animationName: "ngs-open" });
     expect(s.state()).toBe("entering");
-    // A second press, or Skip, while moving into the light changes nothing.
+    // A further press, Skip or Escape while moving into the light changes nothing.
+    s.fire("click", { target: door });
     s.fire("click", { target: dismiss });
+    s.fire("keydown", { key: "Escape" });
     expect(s.state()).toBe("entering");
+    expect(s.timers.filter((t) => t.ms === OPENING_ENTER_MS + 300)).toHaveLength(1);
     s.fire("animationend", { animationName: "ngo-enter-out" });
     expect(s.state()).toBe("done");
   });
 
-  it("Skip intro fades it out, then finishes", () => {
+  it("Skip intro fades it out, while waiting or while the door opens", () => {
     const s = runScript(env("/home"));
     s.fire("click", { target: dismiss });
     expect(s.state()).toBe("leaving");
+    expect(s.timers.filter((t) => t.ms === OPENING_LEAVE_MS + 150)).toHaveLength(1);
     s.fire("animationend", { animationName: "ngo-leave" });
     expect(s.state()).toBe("done");
+
+    const o = runScript(env("/home"));
+    o.fire("click", { target: door });
+    o.fire("click", { target: dismiss });
+    expect(o.state()).toBe("leaving");
+    // The swing ending afterwards doesn't take it into the light.
+    o.fire("animationend", { animationName: "ngs-open" });
+    expect(o.state()).toBe("leaving");
   });
 
-  it("Escape leaves too", () => {
+  it("Escape leaves too; Enter pressed elsewhere does nothing", () => {
     const s = runScript(env("/"));
     s.fire("keydown", { key: "Enter" });
+    s.fire("keydown", { key: " " });
     expect(s.state()).toBe("play");
     s.fire("keydown", { key: "Escape" });
     expect(s.state()).toBe("leaving");
   });
 
-  it("finishes by itself when the exit animation ends, with a timer as the fallback", () => {
+  it("never ends by itself: only a choice ends it", () => {
     const s = runScript(env("/home"));
-    s.fire("animationend", { animationName: "ngo-rise" });
+    s.loadAll();
+    for (const name of ["ngo-rise", "ngo-rise-in", "ngs-drift", "ngo-fade", "ngo-exit", "ngs-mote-in"]) s.fire("animationend", { animationName: name });
+    s.timers.forEach((t) => t.fn());
     expect(s.state()).toBe("play");
-    s.fire("animationend", { animationName: "ngo-exit" });
+    s.fire("click", { target: dismiss });
+    expect(s.state()).toBe("leaving");
+    s.timers.filter((t) => t.ms === OPENING_LEAVE_MS + 150).forEach((t) => t.fn());
     expect(s.state()).toBe("done");
-
-    const t = runScript(env("/home"));
-    // (The end's fallback timer starts with the sequence, once the gate's pictures are in.)
-    t.loadAll();
-    const fallback = t.timers.find((x) => x.ms === OPENING_FALLBACK_MS)!;
-    expect(fallback).toBeDefined();
-    fallback.fn();
-    expect(t.state()).toBe("done");
     // Nothing can bring it back once done.
-    t.fire("click", { target: dismiss });
-    expect(t.state()).toBe("done");
+    s.fire("click", { target: dismiss });
+    s.fire("click", { target: door });
+    expect(s.state()).toBe("done");
   });
 
   it("registers nothing when it doesn't play", () => {

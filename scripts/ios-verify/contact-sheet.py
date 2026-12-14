@@ -52,31 +52,27 @@ def kind(screen: float, door: float) -> str:
     return "other"
 
 
+# A frame of the gate waiting with its door shut (logo, verse, the door with light leaking round it) falls in the
+# "welcome" brightness band, so waiting is proved by the absence of open-door and light frames (and, in the test, by
+# the accessibility tree), never by brightness alone.
 CHECKS = {
-    "0": "fresh launch, left alone",
+    "0w": "fresh launch, left alone 8 s",
+    "0": "after tapping the door",
     "1w": "before Enter Narrow Gate",
     "1": "after Enter Narrow Gate",
 }
 verdicts: list[str] = []
 W = 180
 timed = lambda f: bool(re.search(r"-\d{5}\.(png|jpg)$", f))  # noqa: E731
-# What the first frame after the press showed (step 1): also evidence for step 1w, filmed before the press.
-first_after_press = None
-for f in groups.get("1", []):
-    if timed(f):
-        g = Image.open(os.path.join(shots, f)).convert("L")
-        w, h = g.size
-        first_after_press = kind(mean(g), mean(g.crop((int(w * 0.38), int(h * 0.22), int(w * 0.62), int(h * 0.55)))))
-        break
-# The test writes these when its screenshots are too slow to catch the half second of light after the press (the
-# rest of the check still ran), or when it skipped the Enter check altogether on a simulator too slow to film it.
-nolight = os.path.join(shots, "1-nolight.txt")
-nolight = open(nolight).read().strip() if os.path.exists(nolight) else None
-skipped = os.path.join(shots, "1-skipped.txt")
-skipped = open(skipped).read().strip() if os.path.exists(skipped) else None
-# ... and this when, on the fresh launch, the screenshot service stalled for the whole time the door stood open.
-stall = os.path.join(shots, "0-stall.txt")
-stall = open(stall).read().strip() if os.path.exists(stall) else None
+# The test writes these when its screenshots are too slow to film the door's swing and the light after a tap on the
+# door (0) or Enter Narrow Gate (1); the rest of the check (the accessibility tree) still ran.
+def note(name):
+    path = os.path.join(shots, name)
+    return open(path).read().strip() if os.path.exists(path) else None
+
+
+nolight = {"0": note("0-nolight.txt"), "1": note("1-nolight.txt")}
+skipped = note("1-skipped.txt")
 for step, files in groups.items():
     print(f"\n== step {step}: {len(files)} frames   (brightness: screen / doorway / lower third)")
     tiles, grey, kinds = [], {}, []
@@ -105,37 +101,28 @@ for step, files in groups.items():
         seq = [k for k in frames if k != "other"]
         def after(a: str, b: str) -> bool:
             return a in seq and b in seq[seq.index(a) + 1 :]
-        if step == "1w":
-            # The launch, filmed until the opening is on screen (OpeningOnSimulatorTests.test1 stops filming as soon
-            # as the accessibility tree has the opening, so the film may end on the blank web view); the first frame
-            # after the press, taken as the door stood open, shows the opening was there before the press.
-            ok = any(k != "dark" for k in frames) or first_after_press == "gate-open"
-            want = "the app launched into the opening before Enter was pressed"
-        elif step == "1":
-            # The first frame is taken right after the press: the door open with its light, so the tap landed while
-            # the button was there; then the move into the light, then the welcome page. When the test reported that
-            # its screenshots were too slow to catch the light, that step of the proof is marked as not filmed.
-            ok = bool(frames) and frames[0] == "gate-open" and after("gate-open", "welcome") and frames[-1] == "welcome"
-            if nolight:
-                want = f"the door open with its light at the press, then the welcome page ({nolight})"
-                print(f"::warning::Simulator: {nolight}")
-            else:
-                ok = ok and after("gate-open", "light") and after("light", "welcome")
-                want = "the door open with its light at the press, then the light fills the screen, then the welcome page"
+        if step == "0w":
+            # Left alone for 8 s: frames of the gate, and the door never opens by itself (no open door, no light).
+            ok = bool(frames) and "gate-open" not in seq and "light" not in seq
+            want = "the gate waits with its door shut: no open door and no light without a tap"
+        elif step == "1w":
+            # Filmed once the gate was waiting, before the press.
+            ok = bool(frames) and any(k != "dark" for k in frames) and "gate-open" not in seq and "light" not in seq
+            want = "the gate waiting with its door shut before Enter was pressed"
         else:
-            # The automatic move into the light lasts under a second, which a slow simulator's screenshots can miss;
-            # the move itself is checked after Enter Narrow Gate. When the test reported that no frame could be taken
-            # while the door stood open (the screenshot service stalled), the opening's start and end still have to
-            # be on film, and the gap is marked as not filmed.
-            if stall and "gate-open" not in seq:
-                # A stall can swallow the whole opening, first black frame included; the test then checks the
-                # opening's end through the accessibility tree, and the film has to end on the welcome page.
+            # After a tap on the door (0) or Enter Narrow Gate (1): the door open with its light, then the light fills the
+            # screen, then the welcome page. When the test reported that its screenshots were too slow to film that,
+            # the film only has to end on the welcome page.
+            if nolight.get(step):
                 ok = bool(frames) and frames[-1] == "welcome"
-                want = f"the welcome page after the opening ({stall})"
-                print(f"::warning::Simulator: {stall}")
+                want = f"the welcome page after the tap ({nolight[step]})"
+                print(f"::warning::Simulator: {nolight[step]}")
+            elif step == "0":
+                ok = after("gate-open", "light") and after("light", "welcome") and frames[-1] == "welcome"
+                want = "the door opens with its light, then the light fills the screen, then the welcome page"
             else:
-                ok = after("gate-open", "welcome") and frames[-1] == "welcome"
-                want = "the gate opens with its light, then the welcome page"
+                ok = "gate-open" in seq and after("gate-open", "welcome") and frames[-1] == "welcome"
+                want = "Enter plays the door (open with its light), then the welcome page"
         verdicts.append(f"CHECK {CHECKS[step]}: {'ok' if ok else 'FAILED'} ({want}; seen: {' > '.join(k for i, k in enumerate(seq) if i == 0 or seq[i - 1] != k) or 'nothing'})")
     picks = sorted({round(i * (len(files) - 1) / 5) for i in range(6)}) if len(files) > 6 else range(len(files))
     chosen = [files[i] for i in picks]

@@ -18,7 +18,9 @@ account stays simulated. How: [docs/phase-5/FOUNDER-TEST-GUIDE.md](phase-5/FOUND
 4. The app opens on **Home**, already signed in as the sample member (Jordan, with about two months of history).
    Nothing has to be typed: no registration, email or password. This holds whichever of the preview's addresses is
    opened (a saved or restored tab on Create account or sign-in included) and whatever an earlier visit left in the
-   browser: everything that isn't a deliberate sign-out leads to the sample member.
+   browser: everything that isn't a deliberate sign-out leads to the sample member. The opening plays first, over
+   Home: the gate waits with its door shut; tap the door (or Enter Narrow Gate) to go in, or Skip intro. It plays
+   again on every reload.
 5. Tap **Test guide** in the bar at the top of any screen: it lists every area of the app with a link to each
    screen, and says what is simulated, what needs the iPhone app and what isn't released yet.
 

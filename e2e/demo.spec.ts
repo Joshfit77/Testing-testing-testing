@@ -276,24 +276,36 @@ test.describe("demo flows", () => {
     await context.close();
   });
 
-  test("the opening plays once per browser tab, and the presenter can play it again", async ({ browser }) => {
+  test("the opening plays on every full load in the demo (no once-per-tab rule), never on in-app navigation, and the presenter's Opening gate stop plays it", async ({ browser }) => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
     const opening = page.getByRole("dialog", { name: "Narrow Gate Fitness opening" });
+    const door = opening.getByRole("button", { name: "Open the narrow gate" });
     await page.goto("/");
     await expect(opening).toBeVisible();
     await opening.getByRole("button", { name: "Skip intro" }).click();
     await expect(opening).toBeHidden();
-    // A reload during the presentation doesn't replay it.
+    // A reload plays it again, as in the app: the gate waits with its door shut.
     await page.reload();
+    await expect(opening).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-intro", "play");
+    await expect(door).toBeVisible();
+    expect(await page.evaluate(() => window.sessionStorage.getItem("ngf.demo.introShown"))).toBeNull();
+    await opening.getByRole("button", { name: "Skip intro" }).click();
+    await expect(opening).toBeHidden();
     await expect(page.getByTestId("demo-entry")).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("data-intro", /off|done/);
-    await expect(opening).toHaveCount(0);
+    // In-app navigation never replays it.
     await page.getByRole("button", { name: "Explore with sample data" }).click();
     await page.waitForURL(/\/home/);
-    await page.reload();
     await expect(page.getByTestId("demo-bar")).toBeVisible();
     await expect(opening).toHaveCount(0);
+    // A reload of Home plays it again; tapping the door leads in.
+    await page.reload();
+    await expect(opening).toBeVisible();
+    await door.click();
+    await expect(page.locator("html")).toHaveAttribute("data-intro-door", "open");
+    await expect(opening).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByTestId("demo-bar")).toBeVisible();
     // Stop 1 plays it again on purpose.
     await page.getByTestId("presenter-list-toggle").click();
     await page.getByTestId("presenter-list").getByRole("button", { name: /Opening gate/ }).click();

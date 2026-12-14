@@ -33,7 +33,7 @@ export const STEP_LABEL_TEXT: Record<StepLabel, string> = {
 };
 
 export const PRESENTER_STEPS: readonly PresenterStep[] = [
-  { n: 1, title: "Opening gate", href: "/home", match: /^\/home$/, label: "live", show: "The opening plays once; Skip intro is top right." },
+  { n: 1, title: "Opening gate", href: "/home", match: /^\/home$/, label: "live", show: "The gate waits with the door shut: tap the door to go in. Skip intro is top right." },
   { n: 2, title: "Home", href: "/home", match: /^\/home$/, label: "sample", show: "Today's workout, nutrition, Faith and recovery at a glance." },
   { n: 3, title: "Programs", href: "/train/programs", match: /^\/(train\/(programs|build)(\/.*)?|plan|calendar)$/, label: "live", show: "The program library and the active plan." },
   { n: 4, title: "Live workout", href: "/train", match: /^\/train(\/(workout|review|templates)(\/.*)?|\/history(\/.*)?)?$/, label: "live", show: "Start today's workout, log a set, Skip the rest timer." },
@@ -60,7 +60,6 @@ export const STEP_COUNT = PRESENTER_STEPS.length;
 /** Session storage keys (the demo's browser tab only; nothing is sent anywhere). */
 export const PRESENTER_STEP_KEY = "ngf.demo.step";
 export const PRESENTER_VIEW_KEY = "ngf.demo.presenter";
-export const DEMO_INTRO_SHOWN_KEY = "ngf.demo.introShown";
 
 export function stepByNumber(n: number): PresenterStep | undefined {
   return PRESENTER_STEPS.find((s) => s.n === n);
@@ -78,10 +77,3 @@ export function currentStep(path: string, remembered: number | null): { step: Pr
   if (found) return { step: found, offPath: false };
   return { step: kept ?? null, offPath: true };
 }
-
-/**
- * Demo deployments only, inlined in <head> right after the opening script: the opening (the gate) plays once per
- * browser tab, at the start of the presentation, not again on every reload. The presenter can play it again from the
- * panel. Plain ES5; any error leaves the opening's own decision unchanged.
- */
-export const DEMO_INTRO_ONCE_SCRIPT = `(function(){try{var d=document.documentElement,s=window.sessionStorage,k=${JSON.stringify(DEMO_INTRO_SHOWN_KEY)};if(d.dataset.intro!=="play")return;if(s.getItem(k)==="1"){d.dataset.intro="off";return}s.setItem(k,"1")}catch(e){}})();`;

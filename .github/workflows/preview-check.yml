@@ -2,8 +2,9 @@ name: Preview check
 
 # Starts the private preview exactly as a GitHub Codespace does (scripts/preview/start.sh: local test database, sample
 # member, the app in demo mode behind the front door), puts a stand-in for Codespaces' forwarding in front of it, and
-# tours it in Chromium and in WebKit (Safari's engine): the address opens Home with no sign-in, every screen opens, the
-# main journeys work, it recovers when its parts are stopped, and the demo's own suite passes (Create account through
+# tours it in Chromium and in WebKit (Safari's engine): the address opens Home with no sign-in, the opening plays over
+# it and waits at the shut door until the door is tapped (and plays again on a reload), every screen opens, the main
+# journeys work, it recovers when its parts are stopped, and the demo's own suite passes (Create account through
 # onboarding to Home among it). No secrets, no deployment, no paid service.
 on:
   workflow_dispatch:
@@ -15,6 +16,11 @@ on:
       - ".github/workflows/preview-check.yml"
       - "e2e/demo.spec.ts"
       - "e2e/preview-tour.spec.ts"
+      - "e2e/preview-opening.spec.ts"
+      - "src/lib/opening.ts"
+      - "src/app/layout.tsx"
+      - "src/components/common/narrow-gate-opening.tsx"
+      - "src/components/common/app-opening-overlay.tsx"
       - "src/lib/demo/**"
       - "src/app/demo/**"
       - "src/components/demo/**"
@@ -59,13 +65,13 @@ jobs:
           node scripts/preview/check-build.mjs .next --strict
           grep "build check:" .preview/build.log
           if grep -q "missing from a screen's list" .preview/build.log; then echo "::warning::The first build was faulty and the preview made it again by itself"; fi
-      - name: Tour every screen and the main journeys (Chromium and WebKit at iPhone size)
+      - name: Tour every screen and the main journeys, and the opening at the preview's address (Chromium and WebKit at iPhone size)
         env:
           E2E_DEMO: "1"
           E2E_PREVIEW: "1"
           E2E_WEBKIT: "1"
           E2E_BASE_URL: http://localhost:3500
-        run: npx playwright test e2e/preview-tour.spec.ts --project=mobile --project=iphone-webkit
+        run: npx playwright test e2e/preview-tour.spec.ts e2e/preview-opening.spec.ts --project=mobile --project=iphone-webkit
       - name: Accessibility of the changed screens and of the first-time journey (WCAG A and AA, phone and laptop)
         env:
           E2E_DEMO: "1"

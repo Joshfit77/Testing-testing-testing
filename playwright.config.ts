@@ -20,8 +20,9 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL,
-    // The opening plays on every full page load; every spec except e2e/opening-gate.spec.ts starts with it switched
-    // off (OPENING_TEST_FLAG in src/lib/opening.ts) so pages are usable straight away.
+    // The opening plays on every full page load and waits for a tap on its door; every spec except the opening's own
+    // (e2e/opening-gate.spec.ts, e2e/preview-opening.spec.ts and the demo's opening checks) starts with it switched off
+    // (OPENING_TEST_FLAG in src/lib/opening.ts) so pages are usable straight away.
     storageState: { cookies: [], origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: "ngf.e2e.noIntro", value: "1" }] }] },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
