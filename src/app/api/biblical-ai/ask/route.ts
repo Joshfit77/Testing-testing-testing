@@ -23,7 +23,7 @@ const bodySchema = z.object({
   memberShared: z.string().max(2000).nullish(),
 });
 
-const STATUS: Record<string, number> = { unavailable: 503, consent_required: 403, not_entitled: 403, rate_limited: 429, quota: 429, invalid: 400, refused: 422, not_found: 404, cancelled: 499, timeout: 504, error: 500 };
+const STATUS: Record<string, number> = { unavailable: 503, onboarding_required: 403, consent_required: 403, not_entitled: 403, rate_limited: 429, quota: 429, invalid: 400, refused: 422, not_found: 404, cancelled: 499, timeout: 504, error: 500 };
 
 /**
  * POST /api/biblical-ai/ask: one Biblical AI question (Narrow Gate Biblical AI; off unless the `biblical_ai` flag is on).

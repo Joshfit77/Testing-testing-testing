@@ -30,10 +30,10 @@ const fetchSpy = vi.spyOn(globalThis, "fetch");
 const { isAiConfigured } = await import("@/server/env");
 const { assertAiAllowed, coachTurn, withAiRequest, AiError } = await import("@/server/services/ai-coach");
 
-/** A member who has allowed AI use (so the only thing stopping the request is the missing provider). */
+/** A member who has finished onboarding and allowed AI use (so the only thing stopping the request is the missing provider). */
 const consentingMember = {
   from: () => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ai_data_consent_at: "2026-11-01T00:00:00Z" }, error: null }) }) }),
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { ai_data_consent_at: "2026-11-01T00:00:00Z", onboarding_completed_at: "2026-11-01T00:00:00Z", birth_year: 1990 }, error: null }) }) }),
   }),
 } as never;
 

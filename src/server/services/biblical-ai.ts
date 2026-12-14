@@ -165,7 +165,7 @@ export async function plannerTimeoutInForce(env: Record<string, string | undefin
 
 export const BIBLICAL_AI_TIMEOUT_MS = 140_000;
 
-export type BiblicalAiCode = "unavailable" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
+export type BiblicalAiCode = "unavailable" | "onboarding_required" | "consent_required" | "not_entitled" | "rate_limited" | "quota" | "invalid" | "refused" | "not_found" | "cancelled" | "timeout" | "error";
 /** `crisis`: the error starts with the fixed crisis guidance (withCrisisGuidance), which a screen keeps in view. */
 export type Failure = { ok: false; code: BiblicalAiCode; error: string; retryAfter?: number; crisis?: true };
 
@@ -272,6 +272,7 @@ async function retrieveDocuments(question: string, limit: number): Promise<Sourc
 function codeOf(err: AiError): BiblicalAiCode {
   if (err.code === "not_entitled" || err.code === "plan_not_entitled") return "not_entitled";
   if (err.code === "consent_required") return "consent_required";
+  if (err.code === "onboarding_required") return "onboarding_required";
   if (err.code === "rate_limited" || err.code === "in_progress" || err.code === "busy") return "rate_limited";
   if (err.code === "quota" || err.code === "budget_member") return "quota";
   if (err.code === "not_configured" || err.code === "disabled" || err.code === "budget_global" || err.code === "not_open") return "unavailable";
@@ -347,6 +348,7 @@ async function preflight(userId: string, plan: Plan, depth: Depth, session: Supa
   // The shared gate (src/server/services/biblical-ai-gate.ts); its messages are restated here as this screen words them.
   if (blocked) {
     if (blocked.code === "consent_required") return { ok: false, code: "consent_required", error: "Allow AI data sharing first: choose Allow on the Biblical AI screen. Reading and searching the Bible never need it." };
+    if (blocked.code === "onboarding_required") return { ok: false, code: "onboarding_required", error: blocked.error };
     return { ok: false, code: blocked.code === "unavailable" ? "unavailable" : "error", error: blocked.code === "unavailable" ? UNAVAILABLE : blocked.error };
   }
   const limits = biblicalAiLimits(plan);

@@ -59,12 +59,15 @@ import { currentAnswerSource, liveAiAllowed } from "@/server/services/ai-live-te
 import { founderReadout, founderRoute, type FounderRoute } from "@/server/services/founder-ai-test";
 import { founderCapNotice, type FounderTestReadout } from "@/lib/ai/founder-test";
 import { usesRealProvider, type AiAssistant } from "@/lib/ai/live-gate";
+import { AI_ONBOARDING_COLUMNS, aiOnboardingFinished, aiOnboardingMessage } from "@/lib/ai/onboarding-gate";
 
 export type AiErrorCode =
   | "not_configured"
   | "disabled"
   | "not_entitled"
   | "consent_required"
+  /** The member hasn't finished setting up their profile (onboarding, with an age): src/lib/ai/onboarding-gate.ts. */
+  | "onboarding_required"
   | "plan_not_entitled"
   | "quota"
   | "rate_limited"
@@ -129,6 +132,7 @@ export const AI_ERROR_STATUS: Record<AiErrorCode, number> = {
   disabled: 503,
   not_entitled: 403,
   consent_required: 403,
+  onboarding_required: 403,
   plan_not_entitled: 403,
   quota: 429,
   rate_limited: 429,
@@ -1061,7 +1065,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   // user_id filter), so another member's conversation id reads nothing and still ends in not_found below. Reading the
   // member's own rows sends nothing to the AI provider. A new conversation has no history; nothing carries over from
   // other conversations (F-3 DEFAULT).
-  // The member's own profile row is read at the same time (consent, time zone, coaching style, birth year).
+  // The member's own profile row is read at the same time (consent, time zone, coaching style, birth year, onboarding).
   const [{ data: history }, { data: tzRow }] = await Promise.all([
     params.conversationId
       ? supabase
@@ -1072,7 +1076,7 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
           .order("created_at", { ascending: false })
           .limit(20)
       : Promise.resolve({ data: [] }),
-    supabase.from("profiles").select("ai_data_consent_at, timezone, coach_style, birth_year").eq("id", userId).maybeSingle(),
+    supabase.from("profiles").select(`ai_data_consent_at, timezone, coach_style, ${AI_ONBOARDING_COLUMNS}`).eq("id", userId).maybeSingle(),
   ]);
   timer.mark("history");
   let screen: ConversationScreen = screenConversation(message, history);
@@ -1098,8 +1102,10 @@ async function screenedCoachTurn(params: CoachTurnParams, held: HeldScreen, time
   // the private preview. Read once (again only if founder testing falls back to the script at its reservation), so every
   // call in this turn goes to the same place and is recorded as such.
   let answerer = await answererFor(userId, founder);
-  // Nothing goes to the AI provider until the user has allowed it (and only while they keep it allowed).
+  // Nothing goes to the AI provider until the user has finished setting up their profile and allowed it (and only while
+  // they keep it allowed). Like consent, this is after the screen, so a crisis notice still comes first (coachTurn).
   // The time zone and coaching style come from the same profile row, read once with the history (performance plan, rank 5).
+  if (!aiOnboardingFinished(tzRow)) throw new AiError("onboarding_required", aiOnboardingMessage(tzRow));
   if (!tzRow?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI Coach to use your data first (on the AI Coach screen).");
   timer.mark("consent");
   // The member's training data is read while the conversation and their message are saved (rank 5): it reads only the
@@ -1505,8 +1511,10 @@ export async function withAiRequest<T>(
    */
   run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null; source: AnswerSource; founderHoldMicros: number | null }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null; failure?: FailureKind | null }>,
 ): Promise<T> {
-  // Consent first: a member who hasn't allowed AI use is told so, and their request doesn't count against the rate limit.
-  const { data: consent } = await params.supabase.from("profiles").select("ai_data_consent_at").eq("id", params.userId).maybeSingle();
+  // A finished profile and consent first: a member who hasn't finished onboarding or allowed AI use is told so, and their
+  // request doesn't count against the rate limit.
+  const { data: consent } = await params.supabase.from("profiles").select(`ai_data_consent_at, ${AI_ONBOARDING_COLUMNS}`).eq("id", params.userId).maybeSingle();
+  if (!aiOnboardingFinished(consent)) throw new AiError("onboarding_required", aiOnboardingMessage(consent));
   if (!consent?.ai_data_consent_at) throw new AiError("consent_required", "Allow the AI features to use your data first (on the AI Coach screen).");
   let founder = await routeFor(params.session ?? null, params.userId, params.assistant ?? null, params.kind);
   const usage = await assertAiAllowed(params.userId, params.plan, "chat", params.allowance, { founder });

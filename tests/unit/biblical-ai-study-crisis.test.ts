@@ -380,6 +380,21 @@ describe("owner instruction: an acute crisis gets the guidance first, and no stu
     expectDeferred(consent, safetyTextFor(PILLS, "peace", []));
     nothingMadeOrCounted();
   });
+
+  it("a member who hasn't finished setting up their profile gets the same guidance first, with no study", async () => {
+    blocked = { code: "onboarding_required", error: "Please finish setting up your profile first." };
+    const r = await study({ message: PILLS });
+    expectDeferred(r, safetyTextFor(PILLS, "peace", []));
+    nothingMadeOrCounted();
+  });
+
+  it("a crisis subject for a member who hasn't finished their profile: the guidance first, then the onboarding refusal", async () => {
+    blocked = { code: "onboarding_required", error: "Please finish setting up your profile first." };
+    const r = await study({ message: "Create a 7-day study on what the Bible says about suicide", topic: "what the Bible says about suicide" });
+    expect(r).toMatchObject({ ok: false, code: "onboarding_required", crisis: true });
+    expect(!r.ok && r.error).toBe(`${SAFETY_TEXT}\n\nPlease finish setting up your profile first.`);
+    expect(prompts).toHaveLength(0);
+  });
 });
 
 describe("owner instruction on the new-study page: the topic the member typed is their own words (no chat message)", () => {
@@ -590,6 +605,14 @@ describe("AI-5: a question's refusals carry guidance for a crisis told in an ear
     blocked = { code: "unavailable", error: "The AI coach is temporarily unavailable." };
     const off = await ask("c-mine");
     expect(off).toMatchObject({ ok: false, code: "unavailable", crisis: true });
+  });
+
+  it("a member who hasn't finished setting up their profile (bibleAiBlocked): the guidance first, then the onboarding refusal", async () => {
+    blocked = { code: "onboarding_required", error: "Please finish setting up your profile first." };
+    const r = await ask("c-mine");
+    expect(r).toMatchObject({ ok: false, code: "onboarding_required", crisis: true });
+    expect(!r.ok && r.error).toMatch(/^This may be a medical emergency\. Call emergency services now/);
+    expect(!r.ok && r.error.endsWith("\n\nPlease finish setting up your profile first.")).toBe(true);
   });
 
   it("not for another member's conversation, nor for a question with no crisis anywhere", async () => {

@@ -18,7 +18,7 @@ const flags: Record<string, boolean> = { ai_coach: true, ai_plan_generation: tru
 const writes: string[] = [];
 const reads: string[] = [];
 const rpcCalls: string[] = [];
-const PROFILE = { ai_data_consent_at: "2026-11-01T00:00:00Z", timezone: "UTC" };
+const PROFILE = { ai_data_consent_at: "2026-11-01T00:00:00Z", onboarding_completed_at: "2026-11-01T00:00:00Z", birth_year: 1990, timezone: "UTC" };
 const chain = (table: string): unknown => {
   const q: unknown = new Proxy(function () {}, {
     get(_t, p) {
