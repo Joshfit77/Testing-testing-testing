@@ -70,6 +70,79 @@ Mark a test passed **only** after doing it on a real device. Use a TestFlight bu
 | 38 | Faith reminders on the lock screen (added 2026-12-13) | Settings → Notifications → Show Previews: Always. Turn on a Faith reminder 2 minutes ahead; lock the phone. Then Profile → Notifications → Faith → turn on "Show what each Faith reminder is about" and repeat | First: the lock screen shows only "Your reminder / A reminder you set is ready. Tap to open."; tapping opens the right Faith screen. Second: the reminder's own title (for example "Bible reading") |
 | 39 | Store build not inspectable (added 2026-12-13) | Connect the iPhone with the TestFlight build to a Mac; open Safari → Develop → the iPhone | The app's web view is **not** listed (a Debug build run from Xcode is listed, which is expected) |
 | 40 | Location: which prompts iOS shows (added 2026-12-13) | Fresh install; start the first run; choose "Allow While Using App"; record 5 minutes with the screen locked; finish | Record whether iOS later offers "Change to Always Allow". Today it is expected (the location plugin asks for Always when a run records in the background); the route must be complete either way. If the run records fully with only "While Using", the planned change in `docs/RUN_TRACKING_PLAN.md` ("Asking only for While Using") can be made |
+| 41 | Kept out of a computer backup (added 2026-12-14) | Sign in, leave a workout draft and a run in progress; back up the iPhone to a Mac or PC (encrypted); restore that backup onto a second iPhone | On the restored phone the member must sign in again and no draft or route from the first phone appears |
+| 42 | IPv6-only network (added 2026-12-14) | Share a Mac's NAT64 network (System Settings → Sharing → Internet Sharing, "Create NAT64 Network") and join it from the iPhone; open, sign in, log a set | The app loads, signs in and saves the set exactly as on normal Wi-Fi |
+| 43 | Cold start and speed (added 2026-12-14) | Force-quit; open on Wi-Fi, then on mobile data; time how long until Home can be used. Then switch tabs and log sets for 60 minutes | Write down the times. Tab switches and logging feel immediate; the page does not reload during the hour |
+| 44 | Low Power Mode outside a run (added 2026-12-14) | Turn on Low Power Mode; open the app, play an exercise animation, start a rest timer | Everything works; record any animation that stops or any timer that drifts |
+| 45 | Subscription changes (sandbox, added 2026-12-14) | With a sandbox or TestFlight test purchase: switch monthly to yearly, yearly to monthly, turn off auto-renew, let it expire, then Restore while signed in to a different account | Each change shows the right plan after the App Store confirms it; expiry returns the member to Free; Restore on another account does not give that account Pro silently |
+| 46 | Interrupted purchase, Ask to Buy and local StoreKit (added 2026-12-14) | On a Mac with Xcode, run the shared App scheme (it uses `ios/App/NarrowGateFitness.storekit`) on a phone or Simulator, against a server with purchases set up for testing (with purchases off, no store prices show, as intended); buy and cancel each product; turn on Ask to Buy and a failed purchase in the StoreKit transaction manager; then an interrupted purchase with a sandbox tester | Both products show with their prices; cancel and failure leave the member on Free with a clear message; a local test purchase or Restore never unlocks Pro (the server cannot verify it) and the app reports this calmly |
+
+## Where to record each test
+
+Each numbered test above has at least one row, with exact steps, the expected result and the phone and iOS version it
+needs, in the beginner device checklist (`docs/device-testing/BEGINNER_CHECKLIST.md`,
+`docs/device-testing/beginner-checklist.xlsx`, `docs/device-testing/beginner-checklist.csv`). Record the result
+against those rows in `docs/device-testing/device-test-results.csv`, including the `device_model` and `os_version`
+columns. `tests/unit/device-checklist-coverage.test.ts` checks that every test here keeps its rows.
+
+- Test 1: DT-QUIT-01.
+- Test 2: DT-OFF-02, DT-BIBLE-01.
+- Test 3: DT-LINK-01.
+- Test 4: DT-LINK-02.
+- Test 5: DT-ONB-01.
+- Test 6: DT-ONB-02.
+- Test 7: DT-WO-01.
+- Test 8: DT-REST-03, DT-REST-09.
+- Test 9: DT-REST-01, DT-REST-04.
+- Test 10: DT-WO-02.
+- Test 11: DT-OFF-01, DT-OFF-02, DT-OFF-03, DT-OFF-04.
+- Test 12: DT-WO-01, DT-OFF-05.
+- Test 13: DT-WO-03.
+- Test 14: DT-GPS-03, DT-ROUTE-02.
+- Test 15: DT-QUIT-07.
+- Test 15a: DT-GPS-14.
+- Test 15b: DT-GPS-15.
+- Test 15c: DT-GPS-01, DT-GPS-07.
+- Test 16: DT-GPS-16.
+- Test 16a: DT-MAP-01.
+- Test 16b: DT-MAP-02.
+- Test 16c: DT-GPS-17.
+- Test 16d: DT-GPS-02, DT-ROUTE-06.
+- Test 16e: DT-GPS-18.
+- Test 17: DT-HEALTH-01.
+- Test 18: DT-HEALTH-05, DT-HEALTH-06.
+- Test 19: DT-SCAN-01, DT-SCAN-03.
+- Test 19b: DT-SCAN-11.
+- Test 20: DT-SCAN-08.
+- Test 21: DT-CAM-07.
+- Test 22: DT-PHOTO-01, DT-PHOTO-07.
+- Test 23: DT-CAM-01.
+- Test 24: DT-REM-01, DT-REM-02.
+- Test 25: DT-ALARM-01.
+- Test 25a: DT-ALARM-02.
+- Test 26: DT-REST-11, DT-SWITCH-04.
+- Test 26b: DT-QUIT-07, DT-DISC-05.
+- Test 26a: DT-SWITCH-01, DT-SWITCH-02.
+- Test 27: DT-BIBLE-01.
+- Test 28: DT-FAITH-01.
+- Test 29: DT-IAP-02.
+- Test 30: DT-IAP-08.
+- Test 31: DT-IAP-01, DT-IAP-13.
+- Test 32: DT-DEL-03.
+- Test 33: DT-KEY-01.
+- Test 34: DT-SAFE-01.
+- Test 35: DT-REM-01.
+- Test 36: DT-OFF-07, DT-SESS-02.
+- Test 37: DT-WO-04.
+- Test 38: DT-REM-03.
+- Test 39: DT-REL-01.
+- Test 40: DT-GPS-01.
+- Test 41: DT-BACKUP-01, DT-BACKUP-02.
+- Test 42: DT-NET-01.
+- Test 43: DT-PERF-01, DT-PERF-02, DT-PERF-03.
+- Test 44: DT-LPM-01.
+- Test 45: DT-IAP-05, DT-IAP-15, DT-IAP-06, DT-IAP-07, DT-IAP-10.
+- Test 46: DT-IAP-16, DT-IAP-17, DT-IAP-18.
 
 ## Accessibility: VoiceOver and larger text
 

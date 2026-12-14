@@ -1,8 +1,8 @@
 # Physical-device test checklist (beginner edition)
 
-All 150 physical-device tests, written for someone who has never tested an app before. Built on 11 December 2026 from `DEVICE_TEST_SCRIPT.md`, which stays the source of truth for the cases. The IDs and titles match `device-test-results.csv` exactly.
+All 188 physical-device tests, written for someone who has never tested an app before. Built on 11 December 2026 from `DEVICE_TEST_SCRIPT.md`, which stays the source of truth for those cases; the 38 rows added on 14 December 2026 are described in the last section. The IDs and titles match `device-test-results.csv` exactly.
 
-**Status: none of the 150 tests has been run on a real phone yet.** Nothing here is evidence that the app works on a device.
+**Status: none of the 188 tests has been run on a real phone yet.** Nothing here is evidence that the app works on a device.
 
 Files in this folder:
 
@@ -15,14 +15,14 @@ Files in this folder:
 
 | Priority | Tests | What it means |
 |---|---|---|
-| Critical | 83 | A failure could lose or corrupt member data, take or withhold money wrongly, expose private data, crash a core flow, or commonly cause App Review rejection. **All must pass before external TestFlight or App Store submission.** |
-| High | 40 | A core feature does not work, but no data, money or privacy is lost. Fix before launch. |
-| Medium | 26 | A secondary feature or an edge case. Fix before launch if practical, or record it as a known issue. |
-| Low | 1 | Cosmetic. Can wait until after launch. |
+| Critical | 96 | A failure could lose or corrupt member data, take or withhold money wrongly, expose private data, crash a core flow, or commonly cause App Review rejection. **All must pass before external TestFlight or App Store submission.** |
+| High | 55 | A core feature does not work, but no data, money or privacy is lost. Fix before launch. |
+| Medium | 35 | A secondary feature or an edge case. Fix before launch if practical, or record it as a known issue. |
+| Low | 2 | Cosmetic. Can wait until after launch. |
 
-- iPhone tests: 136. Android tests: 14. The Android tests need Android phones; mark them Blocked if you have none.
-- Tests that involve a purchase: 14. All of them are **sandbox only, with no real money**. No test in this checklist makes a real-money purchase.
-- Estimated time if everything goes smoothly: about 36 hours 55 minutes of hands-on testing. This is an estimate from the agents that wrote the rows, not a measurement, and it leaves out waiting for sandbox renewals and the time to set up a deployment.
+- iPhone tests: 174. Android tests: 14. The Android tests need Android phones; mark them Blocked if you have none.
+- Tests that involve a purchase: 18. All of them are **sandbox, TestFlight or Xcode test purchases, with no real money**. No test in this checklist makes a real-money purchase.
+- Estimated time if everything goes smoothly: about 51 hours 0 minutes of hands-on testing. This is an estimate from the agents that wrote the rows, not a measurement, and it leaves out waiting for sandbox renewals and the time to set up a deployment.
 
 Why so many are Critical: most of these tests cover workout and GPS data that must never be lost, permissions App Review checks, and payments. The priority is the **impact if the test fails**, not how likely it is to fail.
 
@@ -46,7 +46,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 1. All **Critical** tests, area by area (the spreadsheet is already sorted this way).
 2. **High**, then **Medium**, then **Low**.
-3. Payment tests (DT-IAP) only after the owner has set up the sandbox. See the payments guide. On the first TestFlight build payments are switched off, so DT-IAP-02 to 14 will be **Blocked** there; that is expected.
+3. Payment tests (DT-IAP) only after the owner has set up the sandbox. See the payments guide. On the first TestFlight build payments are switched off, so DT-IAP-02 to 16 will be **Blocked** there (DT-IAP-17 and 18 need only a Mac with Xcode); that is expected.
 
 ## Index
 
@@ -166,6 +166,10 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 | [DT-IAP-12](#dt-iap-12) | Critical | Billing problem (if it can be tested) | Sandbox only (no real money) | 30 |
 | [DT-IAP-13](#dt-iap-13) | Critical | A website (Stripe) subscriber in the iPhone app | No payment | 10 |
 | [DT-IAP-14](#dt-iap-14) | Critical | An App Store subscriber on the website | Sandbox only (no real money) | 10 |
+| [DT-IAP-15](#dt-iap-15) | Critical | Buy yearly, then switch to monthly | Sandbox only (no real money) | 30 |
+| [DT-IAP-16](#dt-iap-16) | High | Interrupted purchase in the sandbox | Sandbox only (no real money) | 20 |
+| [DT-IAP-17](#dt-iap-17) | High | Local StoreKit test from Xcode: both products, prices, buy and cancel | Sandbox only (no real money) | 30 |
+| [DT-IAP-18](#dt-iap-18) | High | Local StoreKit test: Ask to Buy, a failed purchase and Restore | Sandbox only (no real money) | 30 |
 | [DT-EXP-01](#dt-exp-01) | High | Download my data in the app | No payment | 15 |
 | [DT-EXP-02](#dt-exp-02) | Critical | What the file contains | No payment | 25 |
 | [DT-EXP-03](#dt-exp-03) | Critical | Deleted items are not exported | No payment | 20 |
@@ -202,6 +206,40 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 | [DT-A11Y-10](#dt-a11y-10) | High | Larger Text (iPhone's text size setting) at its largest | No payment | 20 |
 | [DT-A11Y-11](#dt-a11y-11) | High | The app's own Extra large text size on every main screen | No payment | 20 |
 | [DT-A11Y-12](#dt-a11y-12) | Medium | Log a workout and use the rest timer at Extra large text with Bold Text and Display Zoom | No payment | 15 |
+| [DT-ALARM-01](#dt-alarm-01) | High | Alarm with the phone locked, on silent and under Sleep Focus | No payment | 25 |
+| [DT-ALARM-02](#dt-alarm-02) | High | Snooze and I'm up from the lock screen; follow-up rings once | No payment | 20 |
+| [DT-REM-01](#dt-rem-01) | High | Workout and Faith reminders arrive and open the right screen | No payment | 20 |
+| [DT-REM-02](#dt-rem-02) | Medium | Quiet hours and a time-zone change | No payment | 25 |
+| [DT-REM-03](#dt-rem-03) | Critical | Faith reminder text on the lock screen stays private by default | No payment | 15 |
+| [DT-KEY-01](#dt-key-01) | High | Keyboard never hides the field you are typing in | No payment | 20 |
+| [DT-SAFE-01](#dt-safe-01) | High | Notch, Dynamic Island and home indicator: nothing hidden, portrait and landscape | No payment | 20 |
+| [DT-BACKUP-01](#dt-backup-01) | Critical | Sign-in session, drafts and route journal are kept out of a computer backup | No payment | 40 |
+| [DT-BACKUP-02](#dt-backup-02) | Critical | Restore onto a second iPhone: the member signs in again and no draft appears | No payment | 60 |
+| [DT-NET-01](#dt-net-01) | Critical | IPv6-only network (NAT64): the app loads, signs in and saves | No payment | 40 |
+| [DT-LINK-01](#dt-link-01) | Critical | Sign-up confirmation email opened from the Mail app | No payment | 15 |
+| [DT-LINK-02](#dt-link-02) | Critical | Password reset email opened from the Mail app | No payment | 15 |
+| [DT-PERF-01](#dt-perf-01) | High | Cold start to a usable Home, on Wi-Fi and on mobile data | No payment | 25 |
+| [DT-PERF-02](#dt-perf-02) | Medium | Tab switches and logging a set feel immediate | No payment | 20 |
+| [DT-PERF-03](#dt-perf-03) | High | A 60-minute session without the page reloading | No payment | 75 |
+| [DT-LPM-01](#dt-lpm-01) | Medium | Low Power Mode outside a run: opening, exercise player, timers | No payment | 15 |
+| [DT-REL-01](#dt-rel-01) | Critical | The store build's web view cannot be inspected | No payment | 10 |
+| [DT-ONB-01](#dt-onb-01) | Critical | Complete onboarding on a new account | No payment | 15 |
+| [DT-ONB-02](#dt-onb-02) | High | Onboarding loses nothing when the network drops at the last step | No payment | 10 |
+| [DT-WO-01](#dt-wo-01) | Critical | Log three sets in today's workout and finish it | No payment | 15 |
+| [DT-WO-02](#dt-wo-02) | Critical | A workout survives heavy use of other apps | No payment | 15 |
+| [DT-WO-03](#dt-wo-03) | Medium | Exercise demonstrations play smoothly | No payment | 15 |
+| [DT-WO-04](#dt-wo-04) | Medium | Exercise video links open outside the app | No payment | 10 |
+| [DT-GPS-14](#dt-gps-14) | Critical | A locked run survives iOS clearing the web content | No payment | 25 |
+| [DT-GPS-15](#dt-gps-15) | High | Tapping a notification during a run keeps the run recording | No payment | 15 |
+| [DT-GPS-16](#dt-gps-16) | Medium | Guided interval cues with the screen locked | No payment | 20 |
+| [DT-GPS-17](#dt-gps-17) | Medium | Moving time and auto-pause at a stop | No payment | 25 |
+| [DT-GPS-18](#dt-gps-18) | Low | Climb (elevation) is shown only when the phone measured it well | No payment | 30 |
+| [DT-MAP-01](#dt-map-01) | High | Live run map: dot, route, follow mode and the saved map | No payment | 20 |
+| [DT-MAP-02](#dt-map-02) | Medium | Street-map background online and offline (only in a build with it switched on) | No payment | 10 |
+| [DT-SCAN-11](#dt-scan-11) | Medium | Ingredients sheet after a scan keeps the amount you typed | No payment | 10 |
+| [DT-CAM-07](#dt-cam-07) | High | Meal photo estimate (only when AI and the meal-photo feature are on) | No payment | 15 |
+| [DT-BIBLE-01](#dt-bible-01) | High | The Bible keeps reading after the network drops | No payment | 10 |
+| [DT-FAITH-01](#dt-faith-01) | Critical | Prayer journal: an unsaved entry survives a force-quit; a saved one stays private | No payment | 15 |
 
 ## Rest timer notifications
 
@@ -211,6 +249,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If it fails, the rest-end alert is missing or the permission prompt shows at the wrong time. That is a core feature not working, but no workout data, money or privacy is lost. A crash after refusing permission is covered by DT-REST-04.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Delete the app and reinstall it from TestFlight, so iOS has never asked it about notifications. Have account A (your fresh test account) ready. Turn the ringer volume up, put the Ring/Silent switch on ring, and turn every Focus mode off. Write the TestFlight build number and the deployed commit in the results sheet. To find the commit, open https://<site>/api/health in Safari.
 
@@ -251,6 +290,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. A missing or late rest notification is a core feature not working. No workout data, money or privacy is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Run DT-REST-01 first, so notifications are allowed. Have a workout open in the logger, signed in as account A. Rest timer alerts: Sound on and Vibrate on. Ringer up, no Focus mode.
 
@@ -285,6 +325,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. A rest notification missing on the lock screen is a core feature not working. No data, money or privacy is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Same as DT-REST-02: notifications allowed, a workout open in the logger as account A, alerts Sound on and Vibrate on.
 
@@ -316,6 +357,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is the permission-denied path. A crash or a blocked workout logger after refusing permission is a common App Review rejection and would block a core flow.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Delete and reinstall the app from TestFlight, or turn notifications off for it: Settings > Notifications > Narrow Gate Fitness > Allow Notifications off. Sign in as account A. Have a workout open in the logger.
 
@@ -350,6 +392,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. This is a less common path: a member who first refused notifications and later allowed them. If it fails, the workaround is to restart the app. No data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 8 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Start from the end of DT-REST-04 (notifications refused). Have a rest running in the logger.
 
@@ -381,6 +424,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. The source says whether the beep plays on silent is not decided by the app's code, so this mostly records behaviour. A missing beep is degraded behaviour with a workaround (watch the timer or rely on the banner).
 - Platform: iOS. Payment: No payment. Second device or account: No. About 8 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Notifications allowed. Put the Ring/Silent switch on silent. On newer iPhones with an Action button, use its Silent mode. Have a workout open in the logger.
 
@@ -410,6 +454,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Behaviour while a Focus is on is a less common path. If it fails, notifications are missing or interrupt the Focus, but no data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 8 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Notifications allowed. Swipe down from the top-right corner to open Control Centre and turn on Do Not Disturb. Make sure Narrow Gate Fitness is not in its allowed apps (Settings > Focus > Do Not Disturb > Apps). Have a workout open in the logger.
 
@@ -440,6 +485,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. After force-quitting mid-workout, the logger must restore every set. If it fails, a member's logged workout is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 8 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Notifications allowed. A workout in the logger with at least one completed (ticked) set. Write down the sets, weights and reps you logged, so you can compare after reopening.
 
@@ -478,6 +524,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If it fails, rest notifications come at the wrong time, twice, or after Skip. The rest notification feature is not working correctly, but no data or privacy is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Notifications allowed. A workout in the logger. Have the phone's clock visible and paper to write times.
 
@@ -515,6 +562,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. This is a settings path. If it fails, the alerts do not respect the member's choice or the choice is not remembered. That is degraded behaviour with a workaround (tap the setting again).
 - Platform: iOS. Payment: No payment. Second device or account: No. About 12 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Notifications allowed. A workout in the logger. Rest timer alerts start as Sound on and Vibrate on.
 
@@ -553,6 +601,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. After sign-out, a leftover notification would show the previous member's exercise name to the next person on the phone. That is private data exposed. The case also saves a workout with Finish & save.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Notifications allowed. Signed in as account A. Know account A's password, because you will sign out.
 
@@ -591,6 +640,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Location prompt wording and the request for 'Always' access are common App Review rejection reasons. If the prompts break recording, the core run flow is blocked at first use.
 - Platform: iOS. Payment: No payment. Second device or account: No, but account A must already have Pro (or use account W). About 15 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Account A needs Pro All Access. Get it from the sandbox purchase in DT-IAP-02 (run DT-IAP-01 and 02 first). That purchase is not part of this test. If in-app purchases are not ready, use account W (website Stripe test-mode Pro) and say so. Delete and reinstall the app, or use Settings > General > Transfer or Reset iPhone > Reset > Reset Location & Privacy. Be outdoors under open sky. Battery above 80% (write it down). Location Services on.
 
@@ -629,6 +679,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If it fails, the recorder does not get a fix or shows wrong status, so a core feature does not work. No saved data is lost (the recording is discarded).
 - Platform: iOS. Payment: No payment. Second device or account: No. About 8 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Location allowed (While Using) for Narrow Gate Fitness. Account A with Pro. Standing outdoors under open sky. A stopwatch (a watch is fine).
 
@@ -663,6 +714,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. This is the main unverified GPS item. If it fails, the run has a gap or wrong distance, but the run is still saved. That matches the rubric's 'GPS track inaccurate but saved'.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Settings > Privacy & Security > Location Services > Narrow Gate Fitness: While Using the App, Precise Location on. Add Screen Recording to Control Centre beforehand if it is not there. Pick a route where you can walk or run without stopping for 10 minutes. Account A with Pro. Battery above 80% (write it down).
 
@@ -700,6 +752,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If it fails, the run has gaps while the member uses another app (for example music). Core feature degraded, but the run is still saved.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Same as DT-GPS-03: While Using the App, Precise Location on. Account A with Pro. Outdoors on a route you can keep moving on for about 7 minutes.
 
@@ -733,6 +786,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Phone calls during runs are common. If it fails, the run has a gap or wrong time. The core feature is degraded, but the run is still saved.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a second person and phone to call you. About 10 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones. A second phone of any kind is also needed.
 
 **Before you start.** Same as DT-GPS-03. Arrange for someone to call your phone during the run. If no caller is available, mark the case Blocked.
 
@@ -765,6 +819,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Same risk as DT-GPS-03: gaps or wrong distance while locked, but the run is saved. The result decides open issue R1.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Run DT-GPS-03 first so you can compare. Settings > Privacy & Security > Location Services > Narrow Gate Fitness > Always, Precise Location on. Use the same route as DT-GPS-03. Account A with Pro.
 
@@ -796,6 +851,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. When the one-time permission runs out, the app is effectively denied location. A crash here is a permission-denial crash, which App Review commonly rejects. The case also saves a run.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Settings > Privacy & Security > Location Services > Narrow Gate Fitness > Ask Next Time Or When I Share. Account A with Pro. Outdoors.
 
@@ -829,6 +885,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is the permission-denied path. A crash or a dead end with no explanation is a common App Review rejection. It would also block the run flow.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 12 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Delete and reinstall the app, or set Location for Narrow Gate Fitness to Never (Settings > Privacy & Security > Location Services). Account A with Pro.
 
@@ -866,6 +923,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. This is a less common path (the member turned off Precise Location). The app should explain the problem. If the warning is missing, the workaround is to turn Precise Location back on. No data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 8 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Settings > Privacy & Security > Location Services > Narrow Gate Fitness > While Using the App, Precise Location off. Account A with Pro. Outdoors.
 
@@ -898,6 +956,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Many runners use Low Power Mode. If it fails, the run has gaps or slow updates, but it is still saved.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 30 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Settings > Battery > Low Power Mode on. Write down the battery percentage. Location as in DT-GPS-03 (While Using, Precise on). Account A with Pro. A route for 20 minutes of continuous movement.
 
@@ -930,6 +989,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If iOS ends the app during a long locked run, the member loses part or all of the run. That is loss of member data.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 75 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Low Power Mode off. Battery at or near 100% (write it down). Location as in DT-GPS-03 (While Using, Precise on). Account A with Pro. About 75 minutes outdoors.
 
@@ -960,6 +1020,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If it fails, distance moved while paused is counted, so the run's distance is wrong. The run is still saved.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** A measured stretch, for example a 400 m running track. Account A with Pro. Location While Using, Precise on. Start a run and wait for Recording before step 1.
 
@@ -994,6 +1055,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This checks that a finished run is saved, stays private, and is fully removed when the member deletes it. A failure could lose a run, fail to delete data on request, or expose the route.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Account A with Pro. A recording of at least 1 km in progress (start a run and walk or run 1 km first). Note the weekly totals before you start.
 
@@ -1033,6 +1095,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. GPS distance or pace is wrong, but the run is still saved. That is a core feature not working, with no data or money lost. If the finished run disappears after Finish, raise it to S1 (critical).
 - Platform: iOS. Payment: No payment. Second device or account: No. A stopwatch is needed.. About 25 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Signed in as account A with Pro. Pro comes from the sandbox purchase in DT-IAP-02, so run DT-IAP-01 and 02 first. If Pro is not available, use account W and say so, or mark Blocked. Check Precise Location is on: Settings > Narrow Gate Fitness > Location (on iOS 18: Settings > Apps > Narrow Gate Fitness > Location). Go to a standard 400 m track. Bring a stopwatch (a watch is fine). Use the same iPhone for every DT-ROUTE test. Fill in the build table first: build number, deployed commit, iPhone model and iOS version.
 
@@ -1071,6 +1134,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. A gap while the screen is locked gives a wrong distance for a saved run. That is a core GPS feature failing. The source lists 'Locked-screen GPS leaves a gap' as S2. A lost run would be critical.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 25 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Same as DT-ROUTE-01: account A with Pro, Precise Location on, a 400 m track, a stopwatch. Run DT-ROUTE-01 first so you can compare the two results.
 
@@ -1105,6 +1169,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Wrong distance, pace or splits on a saved run is a core feature not working. No data or money is lost unless the run itself disappears (then critical).
 - Platform: iOS. Payment: No payment. Second device or account: No. A map tool or certified course is needed for the reference distance.. About 50 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Account A with Pro, Precise Location on. A certified 5 km course, or a road route measured with a map tool. Write down the tool and the measured length. Pick a route with mostly open sky. Bring a stopwatch.
 
@@ -1140,6 +1205,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Stops at crossings among buildings are common for city users. Extra distance while standing, or a big error, is a core GPS feature failing on a saved walk. No data is lost unless the walk disappears.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 35 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Account A with Pro (needed for live GPS recording), Precise Location on. A route of about 1.5 km among tall buildings, with two road crossings. Measure its length on a map and write it down.
 
@@ -1174,6 +1240,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Phantom distance while standing still makes every saved workout wrong. Core GPS feature, but no data or money is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 15 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Account A with Pro, Precise Location on. Outdoors with open sky. A watch or timer for 10 minutes.
 
@@ -1204,6 +1271,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Tunnels are a less common path. A wrong gap note or missing warning is degraded behaviour; the rest of the route still records. A lost run would still be critical.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 25 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Account A with Pro, Precise Location on. A tunnel or underpass that takes at least 30 seconds on foot, on a measured route. Write down the tunnel length and the full route length. A watch to note times.
 
@@ -1243,6 +1311,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Less common path with no documented tolerance yet. A wrong distance is degraded behaviour on a saved run.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 20 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, outdoors with a clear view of the sky. Record the model: GPS and battery results differ between phones.
 
 **Before you start.** Account A with Pro, Precise Location on. A measured path of at least 1 km under trees. Write down how it was measured. A stopwatch.
 
@@ -1278,6 +1347,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is the first camera use. A crash when the camera opens is S1 in the source. App Review checks the camera permission prompt and its purpose text.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Fresh install: delete the app, then reinstall it from TestFlight, so the camera has never been asked. If the prompt still does not appear, use Settings > General > Transfer or Reset iPhone > Reset > Reset Location & Privacy. Sign in. Any plan works. Have product 1 (an EAN-13 barcode in Open Food Facts) and its digits written down. Note: DT-CAM-01 and DT-CAM-02 also need a never-asked camera, so reinstall before each.
 
@@ -1312,6 +1382,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If a barcode format is misread, scanning does not work for those products. Core feature, no data or money lost.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera allowed. Products 1 to 3: one EAN-13, one UPC-A, one EAN-8 if you can find one. Digits written down.
 
@@ -1342,6 +1413,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This saves a food diary entry. If the entry is not saved, or saved with wrong values, member data is lost or corrupted.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera allowed. Product 1 at hand. Signed in.
 
@@ -1375,6 +1447,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Many store-label items are not in the database. If the app invents nutrition data or offers no way forward, the scanning feature fails for these items.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera allowed. An item whose barcode is not in Open Food Facts (for example a store's own in-store label).
 
@@ -1409,6 +1482,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Damaged or dim barcodes are a less common path, and typing the digits is a workaround. A wrong product would be serious, but the product page shows the name before anything is logged.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 25 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera allowed. A creased barcode, a curved one (a can or bottle), a glossy one. A dim room. A stopwatch.
 
@@ -1442,6 +1516,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Low**. Rare edge case. The expected result is only a clear message.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 3 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera allowed. A QR code, or a Code 128 shipping label.
 
@@ -1470,6 +1545,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. If cancel breaks the scanner, typing the barcode is a workaround. Degraded behaviour.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 3 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera allowed.
 
@@ -1499,6 +1575,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A crash or dead end after the user refuses the camera is a common App Review rejection. The source lists a camera crash as S1.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera refused. Either reinstall from TestFlight and tap Don't Allow at the first camera prompt, or go to Settings > Narrow Gate Fitness > Camera and turn it off (on iOS 18: Settings > Apps > Narrow Gate Fitness). Product 1's digits written down. Online.
 
@@ -1533,6 +1610,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Scanning offline is a less common path, and reconnecting is the workaround. Degraded behaviour if the message is wrong.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 8 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Online, signed in, camera allowed. Product 1 at hand.
 
@@ -1568,6 +1646,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. This is the fallback when scanning fails. If it breaks, scanning still works for most products.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Online. Product 1's digits written down.
 
@@ -1601,6 +1680,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A crash when the camera opens is S1 in the source. Wrong permission prompts (an extra web prompt or a microphone prompt) are a common App Review issue. Body Scan photos are private member data.
 - Platform: iOS. Payment: No payment. Second device or account: No. Needs account A with Pro.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Fresh install: delete the app and reinstall from TestFlight so the camera has never been asked (or Settings > General > Transfer or Reset iPhone > Reset > Reset Location & Privacy). Signed in as account A with Pro. Pro comes from the sandbox purchase in DT-IAP-02, done earlier. No purchase is made in this test. Stand where your whole body fits in the frame.
 
@@ -1643,6 +1723,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A crash on first camera use is S1. Progress photos are private member data, and the permission prompt is checked by App Review.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Fresh install again: delete and reinstall from TestFlight so the camera has never been asked. Signed in as account A. Any plan works.
 
@@ -1675,6 +1756,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Extra camera prompts are annoying but every feature can still be used. Degraded behaviour with a workaround.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera already allowed once (after DT-CAM-01 or DT-CAM-02). Account A with Pro. Meal photo also needs the AI data consent and the meal-photo consent; accept them when asked.
 
@@ -1705,6 +1787,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A crash when the camera is refused is a common App Review rejection. The source says 'The app never crashes' is part of the pass.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera refused: reinstall from TestFlight and tap Don't Allow at the first camera prompt, or Settings > Narrow Gate Fitness > Camera off. Account A with Pro. Meal photo consents accepted. Some photos in the library.
 
@@ -1738,6 +1821,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If turning the camera back on does not work, the camera features stay broken. The only workaround is reinstalling, which wipes local drafts and sign-in.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Run straight after DT-CAM-04, with the camera still refused. Account A with Pro.
 
@@ -1768,6 +1852,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. The source says a crash when opening the library is S1: the app has no photo-library usage text, so iOS would end it if it asked for access. App Review would reject that.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Some photos in the iPhone library, including one HEIC photo taken with the iPhone camera (the normal camera format). Account A with Pro, because Meal photo and Body Scan need Pro. Meal photo consents accepted.
 
@@ -1801,6 +1886,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. First Steps sync is a core feature. If it fails, steps are missing, but no data, money or privacy is lost. If tapping Sync crashes the app, log it as S1.
 - Platform: iOS. Payment: No payment. Second device or account: No. Steps data in Apple Health is required.. About 5 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, each with at least a week of steps in Apple Health.
 
 **Before you start.** Use the main iPhone. The Health app must have steps for the last 7 days. Sign in as account A. Health access must never have been asked for on this install. If it has, delete the app, reinstall it from TestFlight and sign in again. Write the TestFlight build number and the deployed commit in the run sheet.
 
@@ -1836,6 +1922,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Wrong step totals are a core-feature accuracy problem. The data is still saved, and no money or privacy is at stake.
 - Platform: iOS. Payment: No payment. Second device or account: A computer with a web browser to download and read the export.. About 20 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, each with at least a week of steps in Apple Health. A computer with a web browser is also needed.
 
 **Before you start.** Do DT-HEALTH-01 first. You need a computer with a web browser so you can open the data download (Profile → Download my data) and read the daily_steps rows. If reading the file is hard, ask the owner for help.
 
@@ -1871,6 +1958,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. This checks the rule that a synced day replaces a hand entry. If it goes wrong, the day's saved step count or its label is wrong, but nothing is lost beyond the designed overwrite.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, each with at least a week of steps in Apple Health.
 
 **Before you start.** Steps must be allowed (DT-HEALTH-01 done). Signed in as A. Know today's step total in the Health app.
 
@@ -1900,6 +1988,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is a permission-refusal path. A crash is a common App Review rejection, and previously synced days must not be lost.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones (iOS 16 or 17, and iOS 26), TestFlight build, each with at least a week of steps in Apple Health.
 
 **Before you start.** Steps must have been synced at least once. Signed in as A.
 
@@ -1934,6 +2023,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Health data must not be imported before the member agrees, and the Health permission sheet must ask to read only. Health data privacy and permission scope are items App Review checks.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: an Apple Watch paired to the iPhone (or another app that writes sleep to Apple Health) with at least two nights recorded.. About 5 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** Sleep access must never have been asked for on this install, and wellness consent must not be given yet. The iPhone needs an Apple Watch (or Oura, Garmin or WHOOP) that has at least two nights of sleep in Apple Health. Signed in as A. Have screen recording ready (Control Center).
 
@@ -1969,6 +2059,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is a partial permission refusal. A crash is a common App Review rejection, and the app must not invent health values it was not allowed to read.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: an Apple Watch or another sleep source with nights in Apple Health.. About 5 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** The Health sheet from DT-HEALTH-05 must still be open. If it was closed, it may not appear again until Health access is reset (see Resetting between tests).
 
@@ -2000,6 +2091,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Imported sleep that does not match Health is a core-feature accuracy problem. The data is still saved, and no money or privacy is at stake.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: an Apple Watch or another sleep source with at least two nights in Apple Health.. About 20 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** Do DT-HEALTH-06 first. Have paper or a notes app ready to write down the times.
 
@@ -2037,6 +2129,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A duplicated night corrupts the member's sleep history.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: an Apple Watch or another sleep source (already set up).. About 5 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** Do DT-HEALTH-07 first.
 
@@ -2065,6 +2158,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A night the member typed in by hand must not be overwritten or merged, and deleting imported nights must keep hand entries. A failure here loses member data.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: an Apple Watch or another sleep source (already set up).. About 10 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** Imported nights must exist. Check last night's sleep times in the Health app so your hand entry overlaps them.
 
@@ -2099,6 +2193,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Sleep not importing on opening is a core-feature failure. The member can still tap Sync now, so no data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: an Apple Watch (or other sleep source) worn overnight.. About 15 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** Sleep must be connected. You must wear the watch overnight. This test spans an evening, a night and the next day. Hands-on time is short.
 
@@ -2131,6 +2226,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is a permission-revocation path. A crash is a common App Review rejection, and earlier nights and steps must not be lost.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: sleep data from an Apple Watch or another source must already be imported.. About 5 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** Sleep and steps must already be imported.
 
@@ -2164,6 +2260,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Removing imported data when the member asks, and never writing to Apple Health, are data and privacy requirements.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: imported nights from an Apple Watch or another sleep source.. About 15 minutes.
+- Device and iOS: One iPhone (either iOS version) paired with an Apple Watch, or with another app that writes sleep to Apple Health (Oura, Garmin, WHOOP). Run it on the second iPhone too if that one has a sleep source.
 
 **Before you start.** Turn Health access back on (Health app → profile picture → Apps → Narrow Gate Fitness → turn all on) and make sure nights are imported. Have at least one hand-entered night. 'Settings' in this test means the app's own sleep settings page (Manage), not the iPhone Settings app.
 
@@ -2203,6 +2300,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Saving a member's photo is a core flow, and the source names a camera crash as S1. The dialog also promises privacy (owner only, location removed).
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera access must be allowed for the app. Signed in as A.
 
@@ -2240,6 +2338,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. This tests the draft and retake behaviour. If it fails, the member retypes a note or weight. Nothing saved is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Camera access must be allowed. Signed in as A. Note how many photos are in the grid.
 
@@ -2274,6 +2373,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. HEIC is the iPhone's default photo format, so a failure means most library photos cannot be used. The source rates this S2. No data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** The photo library needs a normal iPhone camera photo (HEIC, the default format) and a screenshot (PNG; press the side button and volume up together to make one). Allow photo library access if asked.
 
@@ -2306,6 +2406,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If the stored photo keeps its GPS location, the member's private location is exposed.
 - Platform: iOS. Payment: No payment. Second device or account: A computer with a web browser and an image-details tool.. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A computer with a web browser is also needed.
 
 **Before you start.** Find a photo in the library that has a location: open it in Photos and swipe up; a map should show. iPhone camera photos are larger than 1,600 px. You need a computer with a browser and a way to read image details (on a Mac, Preview then Tools then Show Inspector; or the exiftool program). The export link stops working after 1 hour.
 
@@ -2341,6 +2442,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If account B can see A's photos, another member's private data is exposed.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a second account (B).. About 25 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A has at least one progress photo. Account B exists, and you know both passwords. Set Auto-Lock so the phone can sit for 15 minutes.
 
@@ -2377,6 +2479,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If a photo is not really deleted when the member asks, the app fails to delete data on request.
 - Platform: iOS. Payment: No payment. Second device or account: Owner access to Supabase storage. A computer for the export if it cannot be opened on the phone.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A computer with a web browser is also needed.
 
 **Before you start.** A photo saved in DT-PHOTO-01. The source also asks for a data export (DT-EXP-03) afterwards. Ask the owner to check the progress-photos storage bucket in Supabase.
 
@@ -2410,6 +2513,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. An offline save then a retry must give exactly one photo. A duplicate or a partial save corrupts the member's photo record.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as A. Open My Progress, then Overview, while online. Count the photos in the grid.
 
@@ -2442,6 +2546,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Comparison is a paid Pro feature. A Pro member not getting it means a paid purchase is not granted.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: one Pro account and one Free account.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** You need one account on Pro (A after the sandbox purchase in DT-IAP-02, or the website test-mode account W) and one on Free (for example B). The Pro account needs at least two photos. This test itself makes no purchase.
 
@@ -2478,6 +2583,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Sets logged with no signal must not be lost. A failure loses workout data.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Online, signed in as A. This starts a chain: DT-OFF-01 to 05 run in order on the same workout.
 
@@ -2515,6 +2621,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Reopening with no signal must not show a blank screen or a crash, and the device copy of the workout must survive.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 3 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Do DT-OFF-01 first and stay in Airplane Mode.
 
@@ -2546,6 +2653,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Every set logged offline must come back and sync. A failure loses workout data.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Do DT-OFF-02 first. You should be on the "You're offline" page.
 
@@ -2580,6 +2688,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This proves the offline sets reached the server. If not, the workout exists only on the phone and can be lost.
 - Platform: iOS. Payment: No payment. Second device or account: A computer with a web browser.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A computer with a web browser is also needed.
 
 **Before you start.** DT-OFF-03 must show "Synced". You need a computer with a browser. Do not change anything on the website.
 
@@ -2609,6 +2718,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Finishing offline and then double-tapping must save exactly one complete copy. A failure loses or duplicates workout data.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** The workout from DT-OFF-03 must be open on the phone.
 
@@ -2644,6 +2754,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. On gym Wi-Fi with no internet, the phone reports a connection, but sets must still not be lost.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a Wi-Fi router whose internet you can unplug, or a second phone to act as a hotspot with no internet.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A second phone of any kind is also needed.
 
 **Before you start.** You need a Wi-Fi network that connects but has no internet. Examples: a router with its internet cable unplugged, or another phone's hotspot with its mobile data off. Turn off mobile data on the test iPhone (Settings → Mobile Data or Cellular). Have a stopwatch.
 
@@ -2676,6 +2787,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Resuming an old unfinished workout must keep its sets and must not count the hours away as training time. A failure loses or corrupts the workout record.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Start a workout and complete two sets. Leave it unfinished for at least 6 hours. Do not change the phone's clock. Hands-on time is short.
 
@@ -2708,6 +2820,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A finished walk or run whose save failed offline must survive a force-quit and be saved once. A failure loses member data.
 - Platform: iOS. Payment: No payment. Second device or account: Pro access for A (sandbox, from DT-IAP-02) or account W. Must be outdoors.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A must have Pro: from the sandbox purchase in DT-IAP-02, or use account W if in-app purchase is not available. This test itself makes no purchase. Be outdoors with location allowed for the app.
 
@@ -2749,6 +2862,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If the discard does not stick, a workout the member deleted can come back or land in their history. That corrupts their workout data and ignores a delete request.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A on the main iPhone, online. Write the TestFlight build number and deployed commit in the results sheet. Know how to open Control Center: swipe down from the top-right corner of the screen. When airplane mode is on, check that the Wi-Fi icon is grey too; if Wi-Fi stays on, tap it off so the phone is fully offline. Keep screenshots outside the code repository, in a private folder.
 
@@ -2790,6 +2904,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If the server copy is never removed after the phone reconnects, a workout the member deleted stays on their account and can be resumed and saved from another device. That is deleted data not being deleted.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a computer with a web browser signed in as account A.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A computer with a web browser is also needed.
 
 **Before you start.** Signed in as account A on the main iPhone, online. A computer with a web browser, signed in to the test website as account A. Record build number and deployed commit. Do not tap Resume workout on the computer at any point.
 
@@ -2823,6 +2938,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A failure could bring back the discarded workout into history, or lose the sets logged in the new session. Both corrupt or lose workout data.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in, online, with an active training program so that Train shows today's program session with a Start button. Record build number and deployed commit.
 
@@ -2862,6 +2978,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If the app forgets the offline discard after a restart, the deleted workout can come back and be saved. That corrupts workout data and ignores a delete request.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in. No other unfinished workout or GPS recording on this phone for any account (otherwise the opening animation will not play). Record build number and deployed commit. Force-quit means: swipe up from the bottom of the screen and pause to open the app switcher, then swipe the Narrow Gate Fitness card up and off the screen.
 
@@ -2895,6 +3012,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. A recording only reaches the server when saved, so a failure here would most likely be the discarded walk being offered again on the phone. That is wrong but fixable by discarding again. If it ever appears in Run history, treat it as S1.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A with Pro (from the sandbox purchase in DT-IAP-02, or as the shared prerequisites say). Go outdoors with location allowed for the app. Record build number and deployed commit.
 
@@ -2933,6 +3051,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is the very first thing every new member sees. A crash or a launch that never reaches the welcome page blocks a core flow at launch.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** TestFlight installed on the phone and you are invited to the build. Ringer on and volume up, so you would notice any sound. Record build number and deployed commit.
 
@@ -2965,6 +3084,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. This is the everyday launch for every signed-in member. If it does not reach Home, or tapping Enter breaks it, a core flow is blocked at launch.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in, onboarding finished, no workout or GPS recording in progress on the phone. Screen recording on.
 
@@ -2998,6 +3118,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. A failure sends a returning member to the wrong first page or replays the opening. They can still tap Sign in, so there is a workaround and no data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in on this install of the app.
 
@@ -3026,6 +3147,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. A new member who quits halfway through onboarding could skip or get stuck before onboarding. This is a less common path and no data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a new account (for example B) with e-mail access.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** A brand-new account that has not finished onboarding (the script suggests account B before it finishes onboarding). Access to that account's e-mail. The confirmation link opens in Safari, not in the app.
 
@@ -3054,6 +3176,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If the opening stalls after an interruption, the member cannot get into the app without force-quitting again. Core launch is affected but there is a workaround and no data loss.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a second person or phone to send a message during the opening.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A second phone of any kind is also needed.
 
 **Before you start.** Account A signed in, nothing in progress. Someone who can send you a text message on cue. Screen recording on.
 
@@ -3085,6 +3208,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If the sets are not restored after a force-quit, the member loses logged workout data.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 8 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in. A workout in progress with three completed sets.
 
@@ -3117,6 +3241,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A force-quit during a run could lose the run or add invented distance to it. Both lose or corrupt member data.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A with Pro, outdoors, location allowed. Know what the blue location indicator looks like: a blue pill or arrow behind the clock at the top of the screen.
 
@@ -3155,6 +3280,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. If Reduce Motion is ignored, members who turned it on still see movement. The app still works, so it is degraded behaviour on a less common path.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Nothing in progress on the phone (no unfinished workout or recording for any account). Screen recording on.
 
@@ -3188,6 +3314,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. If members are signed out on every relaunch, the app is frustrating but nothing is lost: they can sign in again.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 3 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A's e-mail and password.
 
@@ -3214,6 +3341,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Being signed out after a few days is a core-feature annoyance but loses no data. The time limit depends on hosted settings, so record it.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A's e-mail and password. This test takes at least 3 calendar days of not opening the app; only about 5 minutes of active work.
 
@@ -3242,6 +3370,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. The test includes saving data after the sign-in token has expired. If the refresh fails, the save could be lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 80 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A's e-mail and password. Allow about 70 minutes of waiting with the phone in airplane mode.
 
@@ -3276,6 +3405,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Two risks: the old password still working after a change (account security), and the unfinished workout being lost when the phone is signed out (data loss).
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a computer with a web browser, and access to account A's e-mail.. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A computer with a web browser is also needed.
 
 **Before you start.** Account A signed in on the phone with an unfinished workout of two sets. A computer with a web browser. Access to account A's e-mail. Write down A's old password; you will set a new one.
 
@@ -3310,6 +3440,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If going back after sign-out shows a signed-in screen with data, private data is exposed to whoever has the phone next.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 5 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in.
 
@@ -3339,6 +3470,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Landing on the wrong first page after a reinstall is a less common path. If Home appears signed in, the session survived deleting the app; record it and raise it with the owner.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in. TestFlight installed.
 
@@ -3367,6 +3499,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If location tracking keeps running after sign-out, or sign-out fails with activities in progress, private data keeps being collected for an account that is no longer signed in. This test also sets up the checks in DT-SWITCH-02, 03 and 05.
 - Platform: iOS. Payment: No payment. Second device or account: No (account B is used in the next test).. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A with Pro, signed in. Be outdoors for the walk step, with location allowed. Do not force-quit the app after this test; DT-SWITCH-02 follows straight on.
 
@@ -3400,6 +3533,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Any of A's personal content shown to B exposes another account's private data.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: account B.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** DT-SWITCH-01 just done, app not force-quit. Account B's e-mail and password.
 
@@ -3439,6 +3573,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Any of A's data shown to B after a relaunch exposes another account's private data.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: account B.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** DT-SWITCH-02 done; account B signed in. Screen recording on for the relaunch.
 
@@ -3466,6 +3601,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If A's reminders fire while B is signed in, B sees another account's schedule and settings. That exposes another account's data.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: account B.. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A signed in. Notifications allowed for the app (Settings > Narrow Gate Fitness > Notifications, or Settings > Apps > Narrow Gate Fitness on iOS 18). Account B's e-mail and password. A clock to watch the reminder times.
 
@@ -3499,6 +3635,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If A's unfinished workout is not offered back, A loses logged workout data.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: account B (to sign out of).. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** DT-SWITCH-01 to 03 done; account B signed in.
 
@@ -3528,6 +3665,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If B gets A's Pro membership, a paid entitlement is granted to the wrong account. That is wrong money and entitlement handling.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: account B, plus the sandbox Apple Account used for A's purchase in DT-IAP-02.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A has Pro from an App Store sandbox purchase (DT-IAP-02). No real card anywhere. Account B on Free. Do not tap Restore purchases in this test.
 
@@ -3559,6 +3697,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. App Review commonly rejects a paywall that lacks clear renewal terms, Terms/Privacy links or a Restore purchases button, or that shows a website checkout inside the app. A wrong or missing price also risks charging money wrongly.
 - Platform: iOS. Payment: No payment. Second device or account: No. Owner must confirm store products and RevenueCat are set up.. About 10 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** Fill in the 'Build to test' table first (TestFlight build number, deployed commit from https://<site>/api/health). Sign in as account A, which must still be on Free. The owner must already have set up the App Store products (ngf_pro_monthly, ngf_pro_yearly), RevenueCat and the In-App Purchase capability; if not, mark the whole subscriptions section Blocked. No purchase is made in this test.
 
@@ -3598,6 +3737,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A purchase that does not unlock Pro is failing to grant a paid purchase. Later Pro-only tests depend on it.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: No. Owner must allow-list account A or turn on the server's sandbox setting.. About 15 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** Account A on Free. Ask the owner to confirm that sandbox purchases count for A (A is on the admin 'Sandbox testers' list, or the server's sandbox setting is on) and write the answer in 'Build to test'. Use the TestFlight build only. Never use a real card: if the Apple sheet does not say it is a sandbox or TestFlight purchase, cancel it and stop.
 
@@ -3636,6 +3776,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If a purchase that should not count unlocks Pro anyway, entitlement handling is wrong (the source's S1 'wrong money or entitlement handling').
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a second Narrow Gate account that is NOT allow-listed (or a deployment with sandbox counting off), provided by the owner.. About 15 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** Only possible if the owner gives you an account (not on the Sandbox testers list) or a deployment where sandbox purchases are not counted. If the owner can't, mark Blocked. The account must be on Free. Same no-real-card rule as DT-IAP-02.
 
@@ -3668,6 +3809,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Core purchase flow; a wrong result would confuse members but Apple does not charge a cancelled sheet. Rises to critical if the plan changes or the app crashes.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: No (any Free account).. About 5 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** Any account on Free (for example C, or B before DT-IAP-10). TestFlight build. No real card.
 
@@ -3697,6 +3839,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A change of billing period could charge the wrong amount or leave the paying member showing the wrong plan or losing Pro.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: No.. About 25 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** DT-IAP-02 passed: account A is a monthly Pro member. Apple applies this change at the next renewal, so you will need to wait (sandbox periods are sped up; the script does not say how long). No real card.
 
@@ -3731,6 +3874,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Members must be able to cancel (App Review expects a working manage/cancel route), and a cancelled member must keep paid Pro until the end date; losing it early is failing to grant a paid purchase.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: No.. About 15 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** An active App Store Pro subscription (account A after DT-IAP-02 or DT-IAP-05). Note: after this test and DT-IAP-07, A will no longer have an active subscription.
 
@@ -3766,6 +3910,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. On expiry nothing may be deleted; a failure would lose member data (runs, photos, Body Scans).
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: No.. About 30 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** DT-IAP-06 done. Account A has Pro data saved: at least one run and one Body Scan (and progress photos). The script does not say how long the sped-up sandbox period takes; ask the owner if unsure.
 
@@ -3798,6 +3943,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Restore purchases is a common App Review rejection point; failing to restore is failing to grant a paid purchase.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a second sandbox/TestFlight Apple Account that has never bought.. About 20 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** Account A must have an ACTIVE App Store Pro subscription (after DT-IAP-07 it will have expired, so buy again as in DT-IAP-02 first). For step 2 you also need a second sandbox/TestFlight Apple Account that has never bought; ask the owner how to switch Apple Accounts for your build (for a development build: Settings > App Store > Sandbox Account).
 
@@ -3830,6 +3976,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Restoring a paid purchase on a new phone must work; failure is failing to restore a paid purchase.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a second iPhone on the same Apple Account.. About 20 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so. A second iPhone (any supported iOS) is also needed.
 
 **Before you start.** A has an active App Store Pro subscription. You need a second iPhone signed in to the same sandbox/TestFlight Apple Account as the first. If you have no second iPhone, mark Blocked.
 
@@ -3859,6 +4006,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Moves a paid entitlement between two member accounts; a wrong result means one account keeps or loses paid access wrongly.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a second Narrow Gate account (B).. About 20 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** A has an active App Store Pro subscription. Account B exists. This test is expected to MOVE Pro from A to B; if later tests need A on Pro, sign in as A and restore again afterwards (the script does not say this; check with the owner).
 
@@ -3891,6 +4039,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Wrong entitlement handling (Pro kept after a refund) loses the business money but no member data, money or privacy; it is also a less common path. (Raised in review: The source's S1 list includes "wrong money or entitlement handling" (severity table, lines 140-145). Keeping Pro after a refund is the mirror image of DT-IAP-03, which is already critical, so the two should match.)
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Possibly: a Mac with Xcode if using StoreKit testing; owner help.. About 20 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so. A Mac with Xcode may also be needed (see the next column).
 
 **Before you start.** An active App Store sandbox subscription. You need Apple's sandbox refund tool, or StoreKit testing in Xcode for a development build. If neither is available to you, mark Blocked (likely for a TestFlight-only tester).
 
@@ -3919,6 +4068,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Member must be told to fix payment and keep access during the grace period; a failure harms a paying member's access or messaging but no data is lost. (Raised in review: The source expects that "access continues during the grace period" (lines 2278-2289). If a paying member loses Pro during that time, the app is failing to grant a paid purchase. The rubric marks that critical.)
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a sandbox Apple Account with the billing-problem option.. About 30 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
 
 **Before you start.** An active subscription on a sandbox Apple Account that offers a 'billing problem' option. If your account has no such option, mark Blocked.
 
@@ -3948,6 +4098,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A paying website member must see Pro (else failing to grant a paid purchase), must not be offered a second subscription (double charge), and a Stripe billing button in the app breaks App Store rules.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: account W and a computer with a web browser for the Stripe test subscription.. About 10 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so. A computer with a web browser is also needed.
 
 **Before you start.** Account W subscribed on the TEST website using Stripe test mode and Stripe test card numbers only (never a real card). Do this on the computer first.
 
@@ -3979,6 +4130,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. An App Store subscriber offered Stripe checkout on the website could be charged twice; showing them Free would fail to grant a paid purchase.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a computer with a web browser.. About 10 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so. A computer with a web browser is also needed.
 
 **Before you start.** Account A has an active App Store sandbox subscription (buy or restore first if it lapsed). This test is done on a computer, not the iPhone. No purchase is made.
 
@@ -4002,6 +4154,128 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 **Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
 
+### DT-IAP-15
+
+**Buy yearly, then switch to monthly**
+
+- Priority: **Critical**. A downgrade that loses Pro or double-charges is wrong money or entitlement handling.
+- Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a Free account and an Apple Account with no active test subscription. About 30 minutes.
+- Device and iOS: One iPhone on iOS 26 (repeat on the iOS 16 or 17 phone if time allows). TestFlight build, with test purchases set up by the owner: purchases in a TestFlight build are test purchases with no charge, and Apple's sheet says so.
+
+**Before you start.** A Free account (C or a new one), on an Apple Account with no active test subscription to this app. Test purchases set up by the owner as for DT-IAP-02. Never a real card: cancel any Apple sheet that does not say sandbox or TestFlight.
+
+**Steps**
+
+1. Open the app signed in as the Free account. Tap Profile, then Plans & billing.
+2. Choose the yearly option and subscribe. Check Apple's sheet says sandbox or TestFlight; screenshot it; confirm.
+3. Screenshot Current membership.
+4. Choose the monthly option and the switch button. Read and screenshot the text under it. Confirm on Apple's sheet.
+5. After the next (sped-up) renewal, open Plans & billing and drag down to refresh. Screenshot it.
+
+**Expected result**
+
+- After buying: Pro All Access, billed through the App Store, Yearly, with a renewal date; the price shown is Apple's ($149.99 in the US).
+- Switching to monthly: the App Store applies it at renewal; Pro stays active throughout.
+- After renewal: Monthly ($24.99 in the US).
+
+**It has failed if:** Pro lost during the switch; two subscriptions; the plan never changes to Monthly; a price other than Apple's.
+
+**Evidence to keep:** DT-IAP-15-a.png (Apple sheet), -b.png (Yearly), -c.png (switch text), -d.png (Monthly), with times.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-IAP-16
+
+**Interrupted purchase in the sandbox**
+
+- Priority: **High**. Interrupted purchases are a real-world path (new terms, payment checks); mishandling them is wrong entitlement handling.
+- Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a Mac with Xcode and a Sandbox Apple Account set to interrupt purchases. About 20 minutes.
+- Device and iOS: One iPhone (either iOS version) running a development build from Xcode on a Mac, signed in to a Sandbox Apple Account (Settings > App Store > Sandbox Account on the iOS versions the repo's guides were written for; newer iOS may put it elsewhere).
+
+**Before you start.** A development build run from Xcode (interrupted purchases are a sandbox-tester setting, so this does not apply to TestFlight). A Free account, and a Sandbox Apple Account the owner has set to interrupt purchases in App Store Connect (Users and Access, Sandbox, the tester's settings), if App Store Connect offers it. If it does not, mark Blocked and rely on DT-IAP-18.
+
+**Steps**
+
+1. Open Plans & billing as the Free account and subscribe monthly.
+2. Follow Apple's prompts for the interrupted purchase (for example accepting new terms) until Apple returns you to the app.
+3. Screenshot what the app shows.
+4. Wait a minute, drag down on Plans & billing to refresh and screenshot it.
+
+**Expected result**
+
+- While interrupted: the app shows a calm message, not Pro and not an error loop.
+- Once Apple completes the purchase: Pro All Access after refreshing.
+- Exactly one subscription.
+
+**It has failed if:** Pro granted before Apple completes the purchase; Pro never granted after it completes; an error loop; crash.
+
+**Evidence to keep:** DT-IAP-16-a.png (during), -b.png (after).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-IAP-17
+
+**Local StoreKit test from Xcode: both products, prices, buy and cancel**
+
+- Priority: **High**. Checks the purchase sheet and prices before any sandbox setup; no real money and no real entitlement involved.
+- Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a Mac with Xcode. About 30 minutes.
+- Device and iOS: A Mac with Xcode and the repository checked out, plus the iOS Simulator or one iPhone (any supported iOS) connected to the Mac. A Debug build run from Xcode, not TestFlight.
+
+**Before you start.** A Mac with Xcode. Open ios/App/App.xcodeproj; the shared App scheme already uses NarrowGateFitness.storekit when run from Xcode (docs/device-testing/IOS_BACKUP_AND_STOREKIT.md, section 2). The app must load a server with purchases set up for testing; with purchases off the paywall shows no store prices, as intended. Purchases made this way never reach Apple, so the server never grants Pro: that is expected.
+
+**Steps**
+
+1. In Xcode, check Product, Scheme, Edit Scheme, Run, Options: StoreKit Configuration reads NarrowGateFitness.storekit.
+2. Run the app (Product, Run) on the Simulator or a connected iPhone.
+3. Open Profile, then Plans & billing. Screenshot the prices.
+4. Start a monthly purchase and cancel Apple's sheet. Screenshot the app.
+5. Start it again and confirm. Screenshot the app.
+6. In Xcode, open Debug, StoreKit, Manage Transactions and screenshot the transaction.
+
+**Expected result**
+
+- The StoreKit Configuration is already set; no manual setup was needed.
+- Both products show, at $24.99 a month and $149.99 a year.
+- Cancelling returns to the paywall calmly, with nothing granted.
+- Confirming creates one transaction in Xcode; the app does not show Pro (local transactions cannot be verified by the server).
+
+**It has failed if:** The scheme does not have the StoreKit file set; wrong or missing prices; cancel shows an error loop; the app shows Pro from a local purchase; crash.
+
+**Evidence to keep:** DT-IAP-17-a.png (scheme options), -b.png (prices), -c.png (after cancel), -d.png (after confirm), -e.png (Manage Transactions). Note the Xcode version.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-IAP-18
+
+**Local StoreKit test: Ask to Buy, a failed purchase and Restore**
+
+- Priority: **High**. These paths are hard to reach in the sandbox; mishandling them confuses buyers but involves no real money.
+- Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a Mac with Xcode. About 30 minutes.
+- Device and iOS: A Mac with Xcode and the repository checked out, plus the iOS Simulator or one iPhone (any supported iOS) connected to the Mac. A Debug build run from Xcode, not TestFlight.
+
+**Before you start.** DT-IAP-17 done, on the same Mac and run from Xcode.
+
+**Steps**
+
+1. With the .storekit file open in Xcode, turn on Ask to Buy (Editor menu). Start a purchase in the app. Screenshot the app.
+2. Approve the request in Manage Transactions. Note what the app shows.
+3. Turn Ask to Buy off. In the Editor menu, turn on failing transactions (choose a purchase error). Start a purchase. Screenshot the app.
+4. Turn failing transactions off. Tap Restore purchases. Screenshot the app.
+5. Speed up renewals (Editor, Subscription Renewal Rate) and watch two renewals in Manage Transactions.
+
+**Expected result**
+
+- Ask to Buy: the app shows a calm 'waiting for approval' style message, not an error and not Pro.
+- A failed purchase: a clear message; nothing granted; the paywall still works.
+- Restore: the app reports it calmly (the server cannot verify local transactions, so Pro is not granted).
+- No crash at any point.
+
+**It has failed if:** An error loop or crash; the app shows Pro from a pending, failed or local purchase; Restore hangs.
+
+**Evidence to keep:** DT-IAP-18-a.png to -d.png, and the Xcode version.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
 ## Data export
 
 ### DT-EXP-01
@@ -4010,6 +4284,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Members must be able to get their data; failure blocks this feature (and could trap the member on a JSON page) but no data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account A with some data: a workout, a run, a photo, steps and sleep. Add Screen Recording to Control Center if needed (Settings > Control Center). Exports contain account data: keep evidence out of the code repository.
 
@@ -4044,6 +4319,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. The file must contain only this member's data; anything of account B would expose another account's data. Missing tables would mean data the member asked for is not given.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a computer to open the file; account B must exist to check nothing of B's appears.. About 25 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A computer with a web browser is also needed.
 
 **Before you start.** The export file from DT-EXP-01. If that failed, download it from the website on the computer instead and write down which you used. Account A should already have: an offline workout, a GPS run, Apple Health steps, sleep, progress photos and a Body Scan (from earlier sections). Photo links last only 1 hour, so check them soon after exporting.
 
@@ -4084,6 +4360,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A deleted photo or run still appearing in full would be failing to delete member data on request.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a computer to search the file.. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. A computer with a web browser is also needed.
 
 **Before you start.** A run deleted in DT-GPS-13 and a photo deleted in DT-PHOTO-06 (write down what they were: date, time, distance). Count earlier exports: only 3 are allowed per hour.
 
@@ -4112,6 +4389,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. A limit on a less common path; failure is degraded behaviour, as long as the app stays usable.
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** None. Exports already done in the last hour count toward the 3.
 
@@ -4141,6 +4419,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Less common path; failure is degraded behaviour with a workaround (reconnect and retry).
 - Platform: iOS. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** None.
 
@@ -4174,6 +4453,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If a wrong confirmation or wrong password still deletes the account, member data is lost.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: throwaway account C.. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Throwaway account C signed in. Do not type the correct DELETE and correct password together.
 
@@ -4206,6 +4486,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Failing to delete an account and its data on request is an App Review rejection and a privacy failure.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: throwaway account C; owner access to Supabase.. About 30 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Account C on Free with: a logged workout, a progress photo, synced steps, an unfinished workout on the phone and a form draft. Ask the owner to be ready to check Supabase afterwards.
 
@@ -4242,6 +4523,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Account deletion with a store subscription is an App Review focus; without the warning a member could keep being charged after deleting.
 - Platform: iOS. Payment: Sandbox only (no real money). Second device or account: Yes: a separate account with an active sandbox subscription; owner access to RevenueCat.. About 25 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** An account with an active App Store sandbox Pro subscription (can be a fresh account that bought under DT-IAP-02 conditions). This account will be deleted. Owner ready to check RevenueCat.
 
@@ -4274,6 +4556,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. If deletion does not cancel the website subscription, the member keeps being charged after deleting.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: account W (or another Stripe test subscriber); owner access to Stripe test dashboard.. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** An account subscribed on the test website with Stripe test mode (can be W, at the end of the run, after DT-IAP-13). Never a real card. Owner ready to open the Stripe test dashboard.
 
@@ -4304,6 +4587,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A new account seeing the deleted account's workouts, drafts or photos on the same phone would expose another account's data.
 - Platform: iOS. Payment: No payment. Second device or account: Yes: a new account D (new e-mail).. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** DT-DEL-02 done on this same phone. Have a new e-mail ready for a new account D.
 
@@ -4336,6 +4620,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Checks that the app copes when Health Connect is missing. A failure is a crash or a misleading message on a less common setup. No member data, money or privacy is at risk because nothing can be read or saved.
 - Platform: Android. Payment: No payment. Second device or account: Yes: needs an Android 9-13 phone (on Android 14+ Health Connect is built in and cannot be removed). No second account.. About 10 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Use the older Android phone (Android 9 to 13). Health Connect must NOT be installed: if it is, open Play Store, search 'Health Connect', tap Uninstall. Install the online Narrow Gate test build, not the offline demo APK. Sign in as account A. Give wellness consent first: My Progress > Sleep & Recovery > tick 'I agree to store my sleep and wellness information in my account.' > tap Allow sleep logging. Write down the Android version (Settings > About phone).
 
@@ -4372,6 +4657,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Medium**. Less common path (an old Health Connect version that needs an update). A failure means a confusing message or a missing permission screen, with an easy workaround (update Health Connect). No data, money or privacy at risk.
 - Platform: Android. Payment: No payment. Second device or account: Yes: an Android 9-13 phone with an outdated Health Connect app. No second account.. About 20 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Use an Android 9 to 13 phone with an old Health Connect app that Play Store says needs an update. If you cannot find one, mark this test Blocked and say why. Online Narrow Gate build installed, signed in as account A, wellness consent given (as in DT-AHC-01).
 
@@ -4405,6 +4691,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. This is the core steps feature. A failure means steps do not import, but nothing already saved is lost and no private data is exposed.
 - Platform: Android. Payment: No payment. Second device or account: No. Run on the Android 14+ phone; also run on the Android 9-13 phone if you plan DT-AHC-13 there.. About 10 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Use a phone where Health Connect is available (Android 14+, or Android 9-13 with the Health Connect app installed). Narrow Gate must never have asked for Health Connect access (a fresh install is easiest). The phone, a watch or a step app must have written steps to Health Connect for the last 7 days. Online build, signed in as account A. Pro is not needed.
 
@@ -4437,6 +4724,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Checks the app cannot write or read health data beyond the five types it declares, and that the privacy-policy rationale opens. Extra access would expose private health data. Google Play review requires the rationale link, so a failure here blocks store approval.
 - Platform: Android. Payment: No payment. Second device or account: No. Running it on both Android phones is useful because the link wording differs by version.. About 10 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Finish DT-AHC-03 on this phone first. Find Health Connect's settings. Android 14+: open Settings and search 'Health Connect' (often Settings > Security & privacy > Privacy > Health Connect). Android 9-13: open the Health Connect app. Write down the path you used.
 
@@ -4469,6 +4757,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Tests what happens when you say no to a permission. A crash on refusal is a classic store rejection. The test also checks that earlier step days are not deleted, so member data could be lost if it fails.
 - Platform: Android. Payment: No payment. Second device or account: No.. About 10 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Either use a fresh install of Narrow Gate, or turn Steps off: Health Connect > App permissions > Narrow Gate Fitness > turn off Steps. If step days are already saved, screenshot the Steps card first so you can compare.
 
@@ -4503,6 +4792,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Checks the saved step totals are correct and that a synced day never wipes out a day the member typed in by hand. Wrong totals or an overwritten hand entry is corrupted member data.
 - Platform: Android. Payment: No payment. Second device or account: Needs a computer to read the export. No second phone or account.. About 25 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app. A computer with a web browser is also needed.
 
 **Before you start.** Steps allowed and synced (DT-AHC-03 done). Have a computer ready to open the exported data file. Keep the export private: it contains account data.
 
@@ -4537,6 +4827,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. The main sleep import. It also covers the consent step for storing wellness data. If nights are saved with wrong stages or times, member data is corrupted. If import fails entirely, the core sleep feature is broken.
 - Platform: Android. Payment: No payment. Second device or account: Needs a sleep-tracking watch, ring or app with at least two nights in Health Connect. No second account.. About 20 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** A watch, ring or app (Fitbit / Pixel Watch, Samsung Galaxy Watch with Samsung Health 6.22.5+, or Oura) that writes sleep with stages to Health Connect, with at least two recorded nights. Narrow Gate has never asked for sleep access. Signed in as account A. Pro is not needed.
 
@@ -4576,6 +4867,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A permission-refusal path: a crash here is a store rejection risk. It also checks the app does not make up heart-rate or breathing values it was not allowed to read, which would corrupt member data.
 - Platform: Android. Payment: No payment. Second device or account: Needs the sleep watch/ring/app from DT-AHC-07. No second account.. About 50 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** DT-AHC-07 done (all four sleep types allowed, nights imported). Have a timer ready for a 30+ minute wait.
 
@@ -4611,6 +4903,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. A permission-refusal path: a crash is a store rejection risk. It also checks nights imported earlier are not deleted, so member data could be lost if it fails.
 - Platform: Android. Payment: No payment. Second device or account: No (sleep source only needed if you want earlier nights to check they stay).. About 10 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Either a fresh install with wellness consent given, or Sleep turned off: Health Connect > App permissions > Narrow Gate Fitness > turn off Sleep. If nights are already imported, screenshot the sleep history first.
 
@@ -4640,6 +4933,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Revoking permissions after data is imported is a permission-denial path (crash risk) and must not delete anything already saved. A failure could lose member data.
 - Platform: Android. Payment: No payment. Second device or account: Needs the sleep source so nights were imported earlier. No second account.. About 15 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Steps and sleep already imported. Take screenshots of the Steps card and the sleep history first so you can compare.
 
@@ -4675,6 +4969,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Checks that syncing again never creates duplicate nights and never overwrites a night the member entered by hand. Duplicates or an overwritten hand entry is corrupted or lost member data.
 - Platform: Android. Payment: No payment. Second device or account: Needs the sleep source with imported nights. No second account.. About 15 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** All four sleep types allowed and nights imported (DT-AHC-07 done, or permissions turned back on after DT-AHC-08 to 10).
 
@@ -4707,6 +5002,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **High**. Checks sleep syncs on opening and after 30 minutes away, and that steps wait for a tap. A failure means sleep or steps do not appear when expected, but nothing is lost: a manual sync still works.
 - Platform: Android. Payment: No payment. Second device or account: Needs the sleep watch/ring worn overnight. Spans an evening and the next day; about 45 minutes of hands-on time. No second account.. About 45 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Sleep connected with all access allowed. You need to wear the watch or ring overnight, so this runs from one evening to the next day. Have a timer for a 40-minute wait.
 
@@ -4744,6 +5040,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Checks imported nights and step days survive Health Connect being removed, and that reconnecting adds no duplicates. A failure could lose or duplicate member data.
 - Platform: Android. Payment: No payment. Second device or account: Yes: the Android 9-13 phone (Health Connect cannot be uninstalled on Android 14+), plus the sleep source. No second account.. About 25 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Use the Android 9-13 phone. DT-AHC-03 and DT-AHC-07 must already be done on it, so steps and nights are imported. Screenshot the Steps card and sleep history first.
 
@@ -4779,6 +5076,7 @@ Severity for the Failure log: **S1** money, data or privacy; **S2** a feature is
 
 - Priority: **Critical**. Checks the member can remove imported data on request, that hand entries are not deleted with it, and that the app never writes into Health Connect. Failure means data not deleted on request, member data lost, or health data written without permission.
 - Platform: Android. Payment: No payment. Second device or account: Needs the sleep source with imported nights. No second account.. About 20 minutes.
+- Device and iOS: Android phones, not an iPhone: one on Android 14 or later, and for the rows that say so an Android 9 to 13 phone with the Health Connect app.
 
 **Before you start.** Nights imported from Health Connect. Have at least one hand-entered night too (for example the one from DT-AHC-11) so you can check it stays. Screenshot the sleep history first.
 
@@ -4835,6 +5133,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **High**. A member who relies on VoiceOver must be able to sign in; otherwise nothing else can be used. No data, money or privacy at risk.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** TestFlight build installed. Account A's email and password to hand. Signed out (Profile > Sign out). VoiceOver shortcut set up as in "VoiceOver basics".
 
@@ -4866,6 +5165,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **High**. The tab bar is how every section is reached. If VoiceOver users cannot move between sections, most of the app is out of reach. No data, money or privacy at risk.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A. On Home.
 
@@ -4898,6 +5198,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **Medium**. Reaching programs and exercises with VoiceOver. A failure makes training harder to start but nothing is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A. VoiceOver off.
 
@@ -4927,6 +5228,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **High**. Logging a workout is the app's core job. If it cannot be done with VoiceOver, a blind or low-vision member cannot use the app's main feature. Saved data is not at risk.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A. No workout in progress. VoiceOver off.
 
@@ -4960,6 +5262,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **High**. The rest timer starts after every set. If VoiceOver reads it every second it drowns out everything else; if its buttons have no names they cannot be used. No data at risk.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Run DT-REST-01 first, so notifications are allowed. Signed in as account A with a workout open in the logger and an exercise added. VoiceOver on.
 
@@ -4989,6 +5292,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **Medium**. Logging food with VoiceOver. A failure makes the diary hard to use; nothing saved is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A. VoiceOver off. An internet connection (food search needs it).
 
@@ -5019,6 +5323,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **Medium**. Reading Scripture with VoiceOver. A failure makes the Faith section hard to use; nothing is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A. VoiceOver off.
 
@@ -5049,6 +5354,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **Medium**. Charts are pictures; a VoiceOver user needs the numbers another way. A failure hides progress information; nothing is lost.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A, which has at least two logged workouts (from DT-A11Y-04 or earlier tests). VoiceOver off.
 
@@ -5079,6 +5385,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **Medium**. Settings and the plan screen must be usable and the prices read correctly. No purchase is made in this test.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A on the Free plan. VoiceOver off. Do not buy anything in this test.
 
@@ -5108,6 +5415,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **High**. Many members raise the iPhone's text size. If the app ignores it, or breaks at large sizes, they cannot read it. No data at risk.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A. VoiceOver off. In the app, You > Text size is set to Default. Note: the code was not found to follow the iPhone's text size setting (it has no Dynamic Type support as of 11 December 2026), so step 3 may show no change. Record exactly what you see; that is the purpose of this test.
 
@@ -5138,6 +5446,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **High**. The app's own text-size setting is the way to enlarge its text. If screens break at Extra large, members who need it cannot use them. No data at risk.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A. iPhone text size back to normal (after DT-A11Y-10). Use the smallest iPhone you have, if you have more than one.
 
@@ -5167,6 +5476,7 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 
 - Priority: **Medium**. The logger is the busiest screen. It must stay usable for members who enlarge everything. Saved data is not at risk unless a value goes into the wrong box.
 - Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
 
 **Before you start.** Signed in as account A, no workout in progress. In the app: Text size Extra large. On the iPhone: Settings > Accessibility > Display & Text Size > Bold Text on; Settings > Display & Brightness > Display Zoom > Larger Text (the phone restarts its screen).
 
@@ -5188,5 +5498,1008 @@ you cannot reach or press, a step you cannot finish, text you cannot read at all
 **It has failed if:** A box, the tick button or a timer button is off the screen or cannot be tapped (S2). A value is cut off so you cannot check it (S3). A value is saved in the wrong field or lost (S1, data).
 
 **Evidence to keep:** DT-A11Y-12-a and -b, and the history screenshot. Write down the numbers you entered.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Added on 14 December 2026: the rest of the iPhone checklist
+
+**38 more rows** (all still to be run), so every numbered test in `docs/production-consolidation/IPHONE_DEVICE_TESTING.md` and every required iPhone check now has a row here, in `beginner-checklist.csv`, in `device-test-results.csv` and in `beginner-checklist.xlsx`: wake-up alarm, reminders and lock-screen text, keyboard, screen edges, backups (Mac), IPv6-only networks, email links, speed and Low Power Mode, the store build's inspectability, onboarding and workout basics, run recovery and the run map, and the rest of the purchase matrix (DT-IAP-15 to DT-IAP-18, in the Subscriptions section above). `tests/unit/device-checklist-coverage.test.ts` keeps the lists in step. These rows are written from that checklist and from the code; they are not in `DEVICE_TEST_SCRIPT.md`.
+
+**Every row now has a Device and iOS line** (a column in the CSV and the workbook): which phone and iOS version it needs, and any Mac or watch. Record the phone model and iOS version with each result (`device_model` and `os_version` in `device-test-results.csv`). Speed targets in the DT-PERF rows are projected, not measured.
+
+## Wake-up alarm
+
+### DT-ALARM-01
+
+**Alarm with the phone locked, on silent and under Sleep Focus**
+
+- Priority: **High**. A member who relies on it could oversleep. The results also decide whether it is renamed a wake-up reminder or moved to Apple's own alarm feature on iOS 26.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 25 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as account A. Notifications allowed for Narrow Gate Fitness (DT-REST-01). The app is closed (force-quit). Write down the build number and the iOS version.
+
+**Steps**
+
+1. Open My Progress, then Sleep & Recovery, then Wake-up alarm.
+2. Read the 'What to expect' card and take a screenshot.
+3. Set Wake time to 3 minutes from now, tick today in Days, choose a Snooze length and tap Save alarm.
+4. Check that 'Next alarms' lists today's time. Take a screenshot.
+5. Force-quit the app and lock the phone with the Ring/Silent switch on ring. Wait for the alarm. Write down what you hear and feel, and the clock time.
+6. Repeat steps 3 to 5 with the switch on silent.
+7. Repeat steps 3 to 5 with Sleep Focus (or Do Not Disturb) on.
+8. Repeat steps 3 to 5 with Low Power Mode on.
+
+**Expected result**
+
+- The 'What to expect' card says plainly that this is a reminder notification, not the iPhone's own alarm.
+- With the ring switch on: one notification arrives at the set minute on the lock screen, with its sound.
+- On silent, under Focus and in Low Power Mode: record exactly what happens (sound, vibration, banner, nothing). iOS may silence a notification in these modes; the screen must not promise otherwise.
+- The app does not need to be open for the notification to arrive.
+
+**It has failed if:** No notification at all with the ring switch on; it arrives more than a minute late; the screen promises it will sound on silent or under Focus and it does not; the app crashes when saving.
+
+**Evidence to keep:** DT-ALARM-01-a.png ('What to expect'), -b.png (Next alarms), and one note per run: mode, set time, arrival time, what you heard and felt.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-ALARM-02
+
+**Snooze and I'm up from the lock screen; follow-up rings once**
+
+- Priority: **High**. Duplicate or endless rings are a broken feature and annoy members; no data, money or privacy is at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** DT-ALARM-01 done. Signed in as A. App closed, phone locked, ring switch on.
+
+**Steps**
+
+1. Set the alarm 2 minutes ahead and lock the phone.
+2. When it arrives, do not answer it. Wait for the follow-up ring and write down the time.
+3. On the follow-up, long-press the notification and tap Snooze. Write down the time.
+4. Wait for the snoozed ring and write down the time and how many rings arrive.
+5. On that ring, tap I'm up.
+6. Note which screen opens, then reopen Wake-up alarm and take a screenshot of 'Next alarms'.
+7. Wait 15 minutes with the phone locked and note any further ring.
+
+**Expected result**
+
+- One follow-up ring if the first is not answered.
+- Snooze gives exactly one ring after the snooze time (not two).
+- I'm up opens the morning check-in, and no further ring arrives that morning.
+- Tomorrow's alarm is still listed under 'Next alarms'.
+
+**It has failed if:** Two rings for one snooze; rings continue after I'm up; I'm up opens the wrong screen; tomorrow's alarm disappears; crash.
+
+**Evidence to keep:** Times of every ring, DT-ALARM-02-a.png (screen opened by I'm up), -b.png (Next alarms afterwards).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Reminders and lock-screen text
+
+### DT-REM-01
+
+**Workout and Faith reminders arrive and open the right screen**
+
+- Priority: **High**. Reminders are a core habit feature. A failure is a broken feature; no data, money or privacy is at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A. Notifications allowed. Lock-screen previews: Settings > Notifications > Show Previews: Always.
+
+**Steps**
+
+1. Open Profile, then Notifications. Turn on a workout reminder and a Faith reminder, each 2 minutes apart, starting 3 minutes from now.
+2. Force-quit the app and lock the phone.
+3. When each reminder arrives, take a screenshot of the lock screen and write down the time.
+4. Tap the second reminder.
+5. Note which screen the app opens on.
+
+**Expected result**
+
+- Each reminder arrives once, at its time, with the app closed.
+- Tapping a reminder opens the screen it is about (for example the workout or the Faith screen), not Home.
+- No reminder arrives twice.
+
+**It has failed if:** A reminder is missing, late by more than a minute, or arrives twice; tapping it opens Home or the wrong screen; crash.
+
+**Evidence to keep:** DT-REM-01-a.png and -b.png (lock screen), and the arrival times.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-REM-02
+
+**Quiet hours and a time-zone change**
+
+- Priority: **Medium**. Wrong-time reminders are an edge case for travellers; annoying but no data, money or privacy is at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 25 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** DT-REM-01 done. Signed in as A with at least two reminders on.
+
+**Steps**
+
+1. Open Profile, then Notifications. Set quiet hours that cover the next 30 minutes and put one reminder inside them.
+2. Lock the phone and wait past that reminder's time. Note whether anything arrives.
+3. Turn quiet hours off again.
+4. Open Settings > General > Date & Time, turn off Set Automatically and choose a time zone 8 hours away.
+5. Reopen the app, then open Profile, then Notifications. Take a screenshot.
+6. Put the time zone back to automatic and reopen the app.
+
+**Expected result**
+
+- Nothing arrives inside quiet hours.
+- After the time-zone change, reminders are rescheduled to the same local times in the new zone, and none falls inside quiet hours.
+- After switching back, the times are right again.
+
+**It has failed if:** A reminder arrives inside quiet hours; after the time-zone change a reminder fires at the old zone's time or not at all; crash.
+
+**Evidence to keep:** DT-REM-02-a.png (Notifications after the change) and a note of any arrivals with their times.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-REM-03
+
+**Faith reminder text on the lock screen stays private by default**
+
+- Priority: **Critical**. Religious content on a lock screen can reveal a member's beliefs to anyone nearby. Showing it without the member's choice is a privacy failure.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A. Settings > Notifications > Show Previews: Always. Notifications allowed.
+
+**Steps**
+
+1. Turn on a Faith reminder for 2 minutes from now (Faith, then Reminders, or Profile, then Notifications).
+2. Lock the phone and wait for it. Take a screenshot of the lock screen.
+3. Tap it and note which Faith screen opens.
+4. Open Profile, then Notifications, then Faith, and turn on 'Show what each Faith reminder is about'.
+5. Repeat steps 1 to 3.
+
+**Expected result**
+
+- By default the lock screen shows only 'Your reminder' / 'A reminder you set is ready. Tap to open.', with no faith wording.
+- With the setting on, the reminder's own title appears (for example 'Bible reading').
+- Tapping opens the right Faith screen both times.
+
+**It has failed if:** Faith wording appears on the lock screen while the setting is off; the setting has no effect; tapping opens the wrong screen.
+
+**Evidence to keep:** DT-REM-03-a.png (default lock screen), -b.png (with the setting on).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Keyboard and screen edges
+
+### DT-KEY-01
+
+**Keyboard never hides the field you are typing in**
+
+- Priority: **High**. Typing is how every set and food is logged. A hidden box blocks a core flow but does not lose saved data.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. Include an SE-size phone if you have one.
+
+**Before you start.** Signed in as A. Use the smallest-screen iPhone you have (an SE-size phone if possible), then repeat on the other phone.
+
+**Steps**
+
+1. Train: start an empty workout, add an exercise and add sets until the last set row is near the bottom of the screen. Tap its weight box and type.
+2. Nutrition: open food search and type a food; then open a food's amount step and type an amount.
+3. Faith: open the prayer journal, start an entry and type several lines.
+4. Sign out and open the sign-up form. Tap each box in turn and type.
+5. If the AI Coach is available in this build, type in the coach chat box.
+6. Take a screenshot of each screen while the keyboard is up.
+
+**Expected result**
+
+- The box you are typing in stays visible above the keyboard on every screen.
+- The bottom tab bar does not cover the box or the keyboard while you type.
+- The page scrolls to the box by itself, and closing the keyboard returns the layout to normal.
+
+**It has failed if:** A box is hidden behind the keyboard or the tab bar; you cannot scroll to it; the layout stays broken after the keyboard closes; text goes into the wrong box.
+
+**Evidence to keep:** DT-KEY-01-a.png to -e.png, one per screen, with the keyboard showing. Note the phone model.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-SAFE-01
+
+**Notch, Dynamic Island and home indicator: nothing hidden, portrait and landscape**
+
+- Priority: **High**. A control under the Dynamic Island or home indicator can block a flow on newer iPhones; App Review checks layouts on current devices.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones, at least one with a Dynamic Island (iPhone 14 Pro or later) on iOS 26, and an SE-size phone if you have one.
+
+**Before you start.** Signed in as A. One iPhone with a Dynamic Island (or notch) and, if you have one, an SE-size phone with a Home button.
+
+**Steps**
+
+1. Open each of the five tabs in portrait. Take a screenshot of the top and the bottom of each.
+2. Open the workout logger, the rest timer, the run screen and the paywall (Profile, then Plans & billing). Take screenshots.
+3. Turn on rotation (Control Center) and turn the phone to landscape on Home, the logger and the Bible reader. Take screenshots.
+4. Repeat on the second phone.
+
+**Expected result**
+
+- No text, button or icon sits under the notch, the Dynamic Island, the status bar or the home indicator, in either orientation.
+- The status bar text stays readable against the app's background.
+- Every button at the bottom of the screen can be tapped without triggering the home gesture.
+
+**It has failed if:** Anything cut off or unreachable at an edge; status bar text unreadable; a bottom button that cannot be tapped.
+
+**Evidence to keep:** Screenshots as listed, named DT-SAFE-01-<screen>-<portrait|landscape>.png, with the phone model in Actual result.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Backups and restore (Mac)
+
+### DT-BACKUP-01
+
+**Sign-in session, drafts and route journal are kept out of a computer backup**
+
+- Priority: **Critical**. The sign-in session and unsent workout data must not leave the phone in a backup. A failure is a privacy and security problem.
+- Platform: iOS. Payment: No payment. Second device or account: Yes: a Mac with Finder and a backup browser. About 40 minutes.
+- Device and iOS: One iPhone (either iOS version; repeat on the other if the first shows any web data) and a Mac with Finder. Record the iOS version: some versions name the web data folder differently.
+
+**Before you start.** A Mac with Finder. The iPhone with this build, signed in as A. Follow docs/device-testing/IOS_BACKUP_AND_STOREKIT.md, section 1. The backup is unencrypted for this test only and is deleted afterwards.
+
+**Steps**
+
+1. Sign in, start a workout, log two sets and leave it unfinished.
+2. Send the app to the background, then open it again.
+3. Connect the iPhone to the Mac. In Finder, choose 'Back up all of the data on your iPhone to this Mac', leave 'Encrypt local backup' off, and click Back Up Now.
+4. Open the backup with a backup browser (or sqlite3 on the backup's Manifest.db) and find the app's domain, AppDomain-<bundle id>.
+5. List the paths under it and take a screenshot.
+6. Delete the unencrypted backup (Finder, Manage Backups, Delete).
+
+**Expected result**
+
+- No Library/WebKit/... and no Library/Cookies/... entries for the app.
+- No run-journal entries.
+- Library/Preferences/<bundle id>.plist may appear; it holds no member data.
+
+**It has failed if:** Any WebKit, Cookies or run-journal path appears in the backup (the sign-in session or drafts would be copied off the phone).
+
+**Evidence to keep:** DT-BACKUP-01-a.png (the list of paths). Write down which paths appeared. Keep nothing from the backup itself.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-BACKUP-02
+
+**Restore onto a second iPhone: the member signs in again and no draft appears**
+
+- Priority: **Critical**. A restored session would let whoever holds a backup open the member's account without a password.
+- Platform: iOS. Payment: No payment. Second device or account: Yes: a second iPhone you can erase, and a Mac. About 60 minutes.
+- Device and iOS: Two iPhones (the second can be erased) and a Mac with Finder.
+
+**Before you start.** DT-BACKUP-01 passed. A second iPhone you can erase, on a supported iOS. The backup from DT-BACKUP-01 made again (this time it may be encrypted).
+
+**Steps**
+
+1. Restore the backup onto the second iPhone from Finder.
+2. Install the TestFlight build on it if the restore did not.
+3. Open the app on the second iPhone. Take a screenshot.
+4. Sign in as A. Open Train and take a screenshot.
+5. Afterwards, erase the second iPhone or remove the restored data as you normally would.
+
+**Expected result**
+
+- The app opens signed out: the session was not restored.
+- After signing in, the unfinished workout's sets that had already reached the account are there; nothing appears that only existed on the first phone.
+- No crash on first launch after the restore.
+
+**It has failed if:** The app opens already signed in as A; a draft from the first phone appears before signing in; crash after restore.
+
+**Evidence to keep:** DT-BACKUP-02-a.png (first launch), -b.png (Train after signing in).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Network and email links
+
+### DT-NET-01
+
+**IPv6-only network (NAT64): the app loads, signs in and saves**
+
+- Priority: **Critical**. Apple requires apps to work on IPv6-only networks (App Review Guideline 2.5.5) and tests on one; a failure there commonly causes rejection.
+- Platform: iOS. Payment: No payment. Second device or account: Yes: a Mac that can share its connection with NAT64. About 40 minutes.
+- Device and iOS: One iPhone (either iOS version) and a Mac with Internet Sharing.
+
+**Before you start.** A Mac that can share its connection over Wi-Fi with NAT64 (Apple's documented way to test IPv6-only networks: Internet Sharing with 'Create NAT64 Network'; where the option sits differs between macOS versions). The iPhone joins that Wi-Fi with mobile data off.
+
+**Steps**
+
+1. On the Mac, turn on Internet Sharing over Wi-Fi with 'Create NAT64 Network' ticked.
+2. On the iPhone, turn off mobile data and join the Mac's network.
+3. Force-quit the app and open it. Take a screenshot when Home or the welcome page appears.
+4. Sign in as A (sign out first if needed).
+5. Log one set in an empty workout and finish it.
+6. Open the Bible and a food search.
+7. Turn sharing off and rejoin your normal Wi-Fi.
+
+**Expected result**
+
+- The app opens normally on the IPv6-only network; no offline page.
+- Sign-in, saving the workout, the Bible and food search all work.
+- The finished workout shows once in history afterwards on normal Wi-Fi.
+
+**It has failed if:** The offline page or a blank screen on the NAT64 network; sign-in or saving fails there but works on normal Wi-Fi.
+
+**Evidence to keep:** DT-NET-01-a.png (opened on NAT64), -b.png (workout saved), and the macOS version used.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-LINK-01
+
+**Sign-up confirmation email opened from the Mail app**
+
+- Priority: **Critical**. If confirmation fails, a new member cannot get in at all: a crash of the first flow.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** A new email address you can read on this iPhone's Mail app. Signed out of the app. Universal links are not switched on in the first builds, so the link is expected to open Safari.
+
+**Steps**
+
+1. In the app, sign up with the new address.
+2. Open the confirmation email in the Mail app on the same iPhone and tap the link.
+3. Note whether Safari or the app opens, and what it shows. Take a screenshot.
+4. Go back to the app and sign in with the new account.
+
+**Expected result**
+
+- The link confirms the account (in Safari until universal links are switched on).
+- Signing in in the app then succeeds, and onboarding starts.
+- Record which opened, Safari or the app.
+
+**It has failed if:** The link shows an error or an expired page on first use; signing in afterwards fails; the app opens but does not confirm.
+
+**Evidence to keep:** DT-LINK-01-a.png (what the link opened), -b.png (after signing in in the app).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-LINK-02
+
+**Password reset email opened from the Mail app**
+
+- Priority: **Critical**. A member who cannot reset a password is locked out of their data.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Account A's email can be read in Mail on this iPhone. Signed out of the app.
+
+**Steps**
+
+1. On the sign-in screen, tap the forgotten-password link and request a reset for A.
+2. Open the reset email in Mail and tap the link. Note whether Safari or the app opens.
+3. Set a new password there. Take a screenshot of the confirmation.
+4. In the app, sign in with the new password.
+5. Try the old password once and note the message.
+
+**Expected result**
+
+- The link opens a page where a new password can be set (in Safari until universal links are switched on).
+- The new password works in the app; the old one is refused.
+
+**It has failed if:** The reset link fails or expires on first use; the new password does not work in the app; the old password still works.
+
+**Evidence to keep:** DT-LINK-02-a.png (reset page), -b.png (signed in).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Speed and Low Power Mode
+
+### DT-PERF-01
+
+**Cold start to a usable Home, on Wi-Fi and on mobile data**
+
+- Priority: **High**. Slow starts drive members away, but nothing is lost. Real numbers replace the projected targets.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 25 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build. Record the model: an iPhone 12-class phone is the reference.
+
+**Before you start.** Signed in as A. The targets below are PROJECTED, not measured: record real numbers. TestFlight builds cannot be inspected with Safari, so time with a screen recording.
+
+**Steps**
+
+1. Force-quit the app. Start a screen recording.
+2. Tap the icon. Stop the recording once Home responds to a tap.
+3. Repeat three times on Wi-Fi.
+4. Turn Wi-Fi off and repeat three times on mobile data.
+5. From each recording, write down the seconds from the tap to Home responding.
+
+**Expected result**
+
+- Record every time. Projected targets for comparison only: about 3 s on Wi-Fi and 5 s on mobile data on an iPhone 12-class phone.
+- No white flash and no stuck screen.
+
+**It has failed if:** A cold start over 10 seconds; a white or black screen that stays; the app needs a second tap to respond.
+
+**Evidence to keep:** The recordings (DT-PERF-01-wifi-1.mov ...) and a table of the six times with the phone model and iOS version.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-PERF-02
+
+**Tab switches and logging a set feel immediate**
+
+- Priority: **Medium**. Lag in the logger makes logging frustrating; no data is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A, on Wi-Fi. The targets are PROJECTED: record what you see.
+
+**Steps**
+
+1. Start a screen recording.
+2. Switch between the five tabs, twice each.
+3. Start an empty workout and log five sets, tapping the tick as soon as each set is typed.
+4. Stop the recording. Count, from the recording, how long each tab switch took and whether any tick lagged.
+
+**Expected result**
+
+- Record the times. Projected targets: a tab switch within about 1 second; a tick shows within a moment, with no visible freeze while logging.
+
+**It has failed if:** A tab switch over 3 seconds; a tick that does not register or shows late; a freeze while logging.
+
+**Evidence to keep:** The recording and a short table of tab-switch times.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-PERF-03
+
+**A 60-minute session without the page reloading**
+
+- Priority: **High**. Long sessions are how members actually train. A reload that loses a set is data loss; one that keeps every set is still worth recording.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 75 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A, battery above 80%. Write down the battery percentage.
+
+**Steps**
+
+1. Start an empty workout and log a set every 3 to 4 minutes for 60 minutes, using the rest timer between sets.
+2. In between, open Nutrition, the Bible and Progress once each, then return to the workout.
+3. Finish the workout.
+4. Write down the battery percentage and whether the page ever reloaded (a white flash or the splash).
+
+**Expected result**
+
+- No reload during the hour; the workout keeps every set; finishing saves it once.
+- Record the battery used.
+
+**It has failed if:** The page reloads and a set is lost; the app crashes; the phone becomes too hot to hold.
+
+**Evidence to keep:** Battery at start and end, a note of any reload with its time, DT-PERF-03-a.png (the finished workout).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-LPM-01
+
+**Low Power Mode outside a run: opening, exercise player, timers**
+
+- Priority: **Medium**. Many members keep Low Power Mode on. A freeze is a broken flow, but no data is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Settings > Battery > Low Power Mode on. Signed in as A.
+
+**Steps**
+
+1. Force-quit the app and open it. Watch the opening.
+2. Open three exercises and play their demonstrations.
+3. Start a workout, log a set and let the rest timer run to zero with the app open.
+4. Turn Low Power Mode off.
+
+**Expected result**
+
+- The opening plays or is skipped cleanly; no frozen frame.
+- Exercise demonstrations play, perhaps less smoothly; no stuck animation.
+- The rest timer counts down and ends normally.
+
+**It has failed if:** A frozen opening or animation; the rest timer stops counting; crash.
+
+**Evidence to keep:** DT-LPM-01-a.mov (opening), and a note of anything that froze.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-REL-01
+
+**The store build's web view cannot be inspected**
+
+- Priority: **Critical**. An inspectable store build would let anyone with a cable read a member's session from the web view.
+- Platform: iOS. Payment: No payment. Second device or account: Yes: a Mac with Safari. About 10 minutes.
+- Device and iOS: One iPhone (either iOS version) with the TestFlight build, and a Mac with Safari.
+
+**Before you start.** A Mac with Safari and the Develop menu turned on (Safari Settings, Advanced). The TestFlight build installed on the iPhone. On the iPhone: Settings > Safari > Advanced > Web Inspector on.
+
+**Steps**
+
+1. Connect the iPhone to the Mac with a cable and open the app.
+2. On the Mac, open Safari's Develop menu and choose the iPhone.
+3. Take a screenshot of the list.
+
+**Expected result**
+
+- The app's web view is not listed for the TestFlight build. (A Debug build run from Xcode is listed; that is expected and not a failure.)
+
+**It has failed if:** The TestFlight build's web view appears in the Develop menu.
+
+**Evidence to keep:** DT-REL-01-a.png (the Develop menu list) and the build number.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Onboarding and workouts
+
+### DT-ONB-01
+
+**Complete onboarding on a new account**
+
+- Priority: **Critical**. Every new member goes through this. If it fails, no one can start.
+- Platform: iOS. Payment: No payment. Second device or account: Yes: a new account (new email). About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** A new account (new email) that has never finished onboarding.
+
+**Steps**
+
+1. Sign in with the new account.
+2. Answer every onboarding question. Choose units you can check (for example pounds and feet).
+3. At the last step, tap Build my plan.
+4. Take a screenshot of the plan summary and of Home.
+
+**Expected result**
+
+- The plan summary appears and Home opens.
+- The units shown match what you chose.
+
+**It has failed if:** Onboarding cannot be finished; wrong units; crash; the plan summary is empty.
+
+**Evidence to keep:** DT-ONB-01-a.png (plan summary), -b.png (Home).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-ONB-02
+
+**Onboarding loses nothing when the network drops at the last step**
+
+- Priority: **High**. A new member on a weak connection must not have to start again; nothing else is lost.
+- Platform: iOS. Payment: No payment. Second device or account: Yes: a new account (new email). About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** A new account that has answered every question up to the last step (as in DT-ONB-01, steps 1 and 2).
+
+**Steps**
+
+1. At the last step, turn on Airplane Mode.
+2. Tap Build my plan. Take a screenshot of the message.
+3. Turn Airplane Mode off and tap Build my plan again.
+
+**Expected result**
+
+- Offline: a message about being offline; the answers are kept.
+- Online again: the plan is built from the same answers.
+
+**It has failed if:** Answers lost; a blank or error screen with no way forward; a duplicate plan.
+
+**Evidence to keep:** DT-ONB-02-a.png (offline message), -b.png (plan built).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-WO-01
+
+**Log three sets in today's workout and finish it**
+
+- Priority: **Critical**. This is the app's core flow; a lost or doubled workout is data loss.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A, online, with a plan from onboarding.
+
+**Steps**
+
+1. Open Train and start today's workout.
+2. Log three sets with weights and reps, ticking each one.
+3. Tap Finish and confirm.
+4. Take a screenshot of the summary.
+5. Open the workout history and take a screenshot.
+
+**Expected result**
+
+- Each tick saves the set and starts the rest timer.
+- The summary shows the sets and any personal records.
+- History shows the workout exactly once.
+
+**It has failed if:** A set is lost or changed; the workout appears twice or not at all; crash.
+
+**Evidence to keep:** DT-WO-01-a.png (summary), -b.png (history). Write down the weights and reps you entered.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-WO-02
+
+**A workout survives heavy use of other apps**
+
+- Priority: **Critical**. iOS can clear the app's web content in the background; losing sets then is data loss.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A. A workout in progress with two logged sets.
+
+**Steps**
+
+1. Open about 10 other apps one after another (camera, maps, a game, video), using each for a few seconds.
+2. Return to Narrow Gate Fitness.
+3. Take a screenshot.
+4. Log one more set and finish the workout.
+
+**Expected result**
+
+- The page may reload, but the workout is restored with all its sets.
+- Finishing saves it once with all three sets.
+
+**It has failed if:** A logged set is missing after returning; the workout is gone; it saves twice.
+
+**Evidence to keep:** DT-WO-02-a.png (after returning), and the history screenshot.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-WO-03
+
+**Exercise demonstrations play smoothly**
+
+- Priority: **Medium**. Demonstrations help members train safely; a failure is a secondary feature broken.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A, on Wi-Fi.
+
+**Steps**
+
+1. Open the exercise library.
+2. Open 10 exercises from different categories and play each demonstration.
+3. Note any that stutter, are cut off or whose form cues cannot be read.
+
+**Expected result**
+
+- Demonstrations play smoothly, nothing is clipped, and the form cues are readable.
+
+**It has failed if:** A demonstration does not play, is cut off or freezes; cues unreadable.
+
+**Evidence to keep:** A list of the 10 exercises with a note for each; screenshots of any problem.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-WO-04
+
+**Exercise video links open outside the app**
+
+- Priority: **Medium**. A secondary feature; no data, money or privacy is at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A. An exercise with a published YouTube or Vimeo video (ask the owner which one).
+
+**Steps**
+
+1. Open that exercise in the app.
+2. Take a screenshot of the video area.
+3. Tap the 'Watch on YouTube' (or Vimeo) link. Note what opens.
+4. Return to the app.
+5. Open the same exercise on the website in Safari and take a screenshot.
+
+**Expected result**
+
+- In the app: no player inside the page, a 'Watch on YouTube' (or Vimeo) link instead; it opens Safari or the YouTube app on that video; returning shows the exercise page.
+- On the website: the player is embedded.
+
+**It has failed if:** A player inside the app's page; the link does nothing or opens the wrong video; returning loses the page.
+
+**Evidence to keep:** DT-WO-04-a.png (in the app), -b.png (website).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Runs: recovery, cues and map
+
+### DT-GPS-14
+
+**A locked run survives iOS clearing the web content**
+
+- Priority: **Critical**. Runs must never be lost; the native recorder exists for exactly this case.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 25 minutes.
+- Device and iOS: Both test iPhones, TestFlight build, outdoors with a clear view of the sky.
+
+**Before you start.** Signed in as A with Pro. Outdoors, location allowed for recording with the phone locked (as in DT-GPS-03).
+
+**Steps**
+
+1. Start an outdoor run and lock the phone. Keep moving.
+2. After 3 minutes, unlock and open 10 to 15 heavy apps one after another (camera, maps, games), then lock the phone again.
+3. Keep moving for 5 more minutes.
+4. Return to the app. Take a screenshot of the run.
+5. Finish the run and open its map.
+
+**Expected result**
+
+- The page may reload, but the run continues.
+- The 5 minutes after the heavy apps are in the route and the distance (the native recorder keeps running and its record is merged back).
+
+**It has failed if:** The run is gone; the 5 minutes are missing; a straight line jumps across them; two runs are saved.
+
+**Evidence to keep:** DT-GPS-14-a.png (on return), -b.png (finished map).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-GPS-15
+
+**Tapping a notification during a run keeps the run recording**
+
+- Priority: **High**. A notification must not end a member's run.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones, TestFlight build, outdoors.
+
+**Before you start.** Signed in as A with Pro. A reminder or the wake-up alarm set to arrive during the run.
+
+**Steps**
+
+1. Start an outdoor run and lock the phone.
+2. When the notification arrives, tap it (or I'm up).
+3. Note which screen opens and whether the page reloads.
+4. Return to the run and finish it after a few more minutes.
+
+**Expected result**
+
+- The target screen opens without a full reload.
+- The run keeps recording throughout; the route has no gap.
+
+**It has failed if:** The run stops or is lost; a full reload drops the recording; a gap in the route.
+
+**Evidence to keep:** DT-GPS-15-a.png (screen opened), -b.png (finished route).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-GPS-16
+
+**Guided interval cues with the screen locked**
+
+- Priority: **Medium**. A secondary feature; no data is at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones, TestFlight build, outdoors.
+
+**Before you start.** Signed in as A with Pro. A guided run with at least three phases. Voice cues on if the build offers them.
+
+**Steps**
+
+1. Start the guided run and lock the phone.
+2. At each phase change, note whether you feel a vibration and hear a voice cue.
+3. Finish the run.
+
+**Expected result**
+
+- A vibration (and voice, if on) at each phase change. Record whether cues play with the screen locked: iOS may hold back web audio, and the screen's wording must say so honestly.
+
+**It has failed if:** No cue at all even with the screen on; the screen promises locked-screen voice cues that do not play.
+
+**Evidence to keep:** A note per phase change: felt, heard, or nothing.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-GPS-17
+
+**Moving time and auto-pause at a stop**
+
+- Priority: **Medium**. Wrong pace figures mislead members, but no data is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 25 minutes.
+- Device and iOS: Both test iPhones, TestFlight build, outdoors.
+
+**Before you start.** Signed in as A with Pro. A route with a place to stand still for one minute (a crossing).
+
+**Steps**
+
+1. Run 5 minutes, stand still for 1 minute, run 2 minutes, finish. Note moving time, total time and pace.
+2. Turn Auto-pause on before starting and repeat.
+
+**Expected result**
+
+- Both runs: moving time about 7 minutes, total time about 8 minutes, and the average pace matches your running pace.
+- With Auto-pause on: 'Auto-paused' appears about 5 seconds after you stop (with a short vibration), 'Recording' returns when you move, and the GPS indicator stays on.
+
+**It has failed if:** Moving time includes the stop; Auto-pause never triggers or never resumes; the run stops recording.
+
+**Evidence to keep:** DT-GPS-17-a.png and -b.png (each run's summary).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-GPS-18
+
+**Climb (elevation) is shown only when the phone measured it well**
+
+- Priority: **Low**. A cosmetic estimate; no data, money or privacy at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 30 minutes.
+- Device and iOS: Both test iPhones, TestFlight build, outdoors. Record the model: altitude quality differs by phone.
+
+**Before you start.** Signed in as A with Pro. A route with a known climb of 15 m or more (a hill or bridge), and a flat route.
+
+**Steps**
+
+1. Record a run over the known climb and finish it.
+2. Record a run on flat ground and finish it.
+3. Open each run and note the climb figure, if any.
+
+**Expected result**
+
+- 'Climb (estimate)' appears only if the phone gave altitude readings rated within 10 m for most of the run; compare with the known climb.
+- Flat ground reads 0 or shows no figure. No figure is better than a guess.
+
+**It has failed if:** A large climb shown on flat ground; a figure shown when readings were poor.
+
+**Evidence to keep:** Screenshots of both run pages and the known climb of the first route.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-MAP-01
+
+**Live run map: dot, route, follow mode and the saved map**
+
+- Priority: **High**. The map is a main reason members record runs; the route itself is saved either way.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 20 minutes.
+- Device and iOS: Both test iPhones, TestFlight build, outdoors.
+
+**Before you start.** Signed in as A with Pro. Outdoors.
+
+**Steps**
+
+1. Start a run and watch the map for 2 minutes.
+2. Drag the map with two fingers, pinch to zoom, and tap +, - and the third (follow) button.
+3. Finish the run and open the saved run's map.
+4. Note whether the interactive map or the plain drawing of the route appeared.
+
+**Expected result**
+
+- A blue position dot and a gold line that grows; the map follows you until you move it, and the third button follows again.
+- The saved map fits the whole route with a green start and a red finish.
+- If the phone cannot draw the interactive map, the plain drawing appears instead: record which one appeared.
+
+**It has failed if:** A blank map box; the route missing from the saved run; the follow button does nothing; crash.
+
+**Evidence to keep:** DT-MAP-01-a.png (live), -b.png (saved), and which kind of map appeared.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-MAP-02
+
+**Street-map background online and offline (only in a build with it switched on)**
+
+- Priority: **Medium**. A secondary feature, off by default.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Only in a build where the owner switched on the map background (NEXT_PUBLIC_MAP_STYLE_URL set). Otherwise mark Blocked. A saved run exists.
+
+**Steps**
+
+1. On Wi-Fi, open a saved run. Take a screenshot.
+2. Turn on Airplane Mode and open the same run. Take a screenshot.
+
+**Expected result**
+
+- Online: a street map under the route, with the provider's credit visible at the bottom.
+- Offline: the route on a plain background with one line saying the street map could not load. Never a blank box.
+
+**It has failed if:** A blank box; no provider credit; an error screen offline.
+
+**Evidence to keep:** DT-MAP-02-a.png (online), -b.png (offline).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+## Food, photos, Bible and journal
+
+### DT-SCAN-11
+
+**Ingredients sheet after a scan keeps the amount you typed**
+
+- Priority: **Medium**. A secondary feature; nothing saved is lost.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A. A packaged food with an ingredient list.
+
+**Steps**
+
+1. Scan the product and reach the amount step.
+2. Type an amount. Scroll below Log food and open 'Ingredients and what each one is'. Close it.
+3. Open it again, tap the product's page link, then come back.
+4. Take a screenshot of the amount step.
+
+**Expected result**
+
+- The block lists additives by class, added sugars, caffeine and allergens (or 'No ingredient list from the source').
+- Closing the sheet leaves the amount as typed; coming back from the product's page reopens the amount step with the same amount and meal.
+- Nothing scrolls sideways.
+
+**It has failed if:** The typed amount is lost; the sheet cannot be closed; sideways scrolling.
+
+**Evidence to keep:** DT-SCAN-11-a.png (sheet), -b.png (amount step after returning).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-CAM-07
+
+**Meal photo estimate (only when AI and the meal-photo feature are on)**
+
+- Priority: **High**. A meal photo goes to the AI provider; it must only happen with the member's permission and must not log food unasked.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Only if the owner has switched on AI and the meal_photo feature for this build; otherwise check that no Meal photo tile appears and mark the rest Blocked. Signed in as A with Pro and AI allowed.
+
+**Steps**
+
+1. Open Nutrition. Note whether a Meal photo tile appears.
+2. If it does, photograph a meal and wait for the estimate.
+3. Note whether anything is logged before you confirm.
+4. Confirm, then check the food diary.
+
+**Expected result**
+
+- With the feature off: no Meal photo tile on Nutrition.
+- With it on: an estimate to confirm; nothing is logged until you confirm; after confirming, the diary shows it once.
+
+**It has failed if:** A tile appears while the feature is off; food is logged without confirming; logged twice.
+
+**Evidence to keep:** DT-CAM-07-a.png (Nutrition), -b.png (estimate), -c.png (diary).
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-BIBLE-01
+
+**The Bible keeps reading after the network drops**
+
+- Priority: **High**. Offline reading is one of the app's native features; no data is at risk.
+- Platform: iOS. Payment: No payment. Second device or account: No. About 10 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A, online.
+
+**Steps**
+
+1. Open the Bible and a chapter.
+2. Turn on Airplane Mode.
+3. Open another book and chapter. Take a screenshot.
+4. Turn Airplane Mode off.
+
+**Expected result**
+
+- The bundled Bible reads offline: the new chapter opens with its text.
+
+**It has failed if:** An offline page or a blank chapter; crash.
+
+**Evidence to keep:** DT-BIBLE-01-a.png.
+
+**Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________
+
+### DT-FAITH-01
+
+**Prayer journal: an unsaved entry survives a force-quit; a saved one stays private**
+
+- Priority: **Critical**. Prayer journal entries are among the most private things members write; exposure is a privacy failure.
+- Platform: iOS. Payment: No payment. Second device or account: Yes: account B on another device or a computer. About 15 minutes.
+- Device and iOS: Both test iPhones: an older one on iOS 16 or 17 (the app's minimum is iOS 16) and a current one on iOS 26. TestFlight build.
+
+**Before you start.** Signed in as A, with account B available on another device or the website.
+
+**Steps**
+
+1. Open the prayer journal and start an entry. Type two lines but do not save.
+2. Force-quit the app and reopen it. Open the journal. Take a screenshot.
+3. Save the entry.
+4. Sign in as B on another device or the website and look for A's entry anywhere B can see.
+
+**Expected result**
+
+- The draft is kept after the force-quit.
+- The saved entry is visible only to A.
+
+**It has failed if:** The draft is lost; the entry appears to B anywhere.
+
+**Evidence to keep:** DT-FAITH-01-a.png (draft kept), and a note of where B looked.
 
 **Your result:** ☐ Pass ☐ Fail ☐ Blocked. Actual result and notes: ________________________________

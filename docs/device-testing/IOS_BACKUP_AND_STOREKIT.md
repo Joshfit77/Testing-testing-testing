@@ -33,7 +33,7 @@ practice that is the last few seconds of a workout at most.
    `Library/Preferences/<bundle id>.plist` may appear; the app's own code writes no member data there.
 7. Delete the unencrypted backup afterwards (Finder, Manage Backups, Delete).
 
-Record the result in `device-test-results.csv` under SEC-10. If WebKit entries still appear, tell Claude which paths.
+Record the result in `device-test-results.csv` under DT-BACKUP-01 (and the restore onto a second iPhone under DT-BACKUP-02). If WebKit entries still appear, tell Claude which paths.
 Some iOS versions keep web data under a different folder name, and Claude can add it.
 
 ## 2. Purchases in Xcode without App Store Connect (StoreKit file)
@@ -56,12 +56,20 @@ Some iOS versions keep web data under a different folder name, and Claude can ad
 - The full chain (store, RevenueCat, webhook, entitlement). That needs the sandbox test in
   `PAYMENTS_SANDBOX_VS_PRODUCTION.md` with a TestFlight build.
 
+**Already set up in the repository.** The shared scheme `ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`
+uses `NarrowGateFitness.storekit` when Xcode runs the app (Product, Run), and only then. It is not used for an
+archive, so TestFlight and App Store builds talk to the real App Store as before, and the file is not part of the app
+target, so it never ships inside the app. The scheme switches nothing on: purchases stay off until the owner sets the
+RevenueCat keys on the server the app loads (`docs/MOBILE_BILLING.md`). `tests/unit/storekit-scheme.test.ts` checks
+all of this. The scheme has not been opened in Xcode yet: Claude cannot run Xcode, so the first person to open it on
+a Mac should confirm step 2 below and tell Claude if Xcode shows something else.
+
 **How to use it:**
 1. Open `ios/App/App.xcodeproj` in Xcode (the project uses Swift Package Manager, so there is no workspace).
-2. Drag `NarrowGateFitness.storekit` from Finder into the project navigator. Untick "Add to targets": it must not ship
-   inside the app.
-3. Go to Product, Scheme, Edit Scheme, then Run, then Options. Set StoreKit Configuration to `NarrowGateFitness.storekit`.
+2. Check Product, Scheme, Edit Scheme, then Run, then Options: StoreKit Configuration should already read
+   `NarrowGateFitness.storekit`. If it reads "None" (an Xcode version that resolves the path differently), choose the
+   file there; Xcode then rewrites the scheme, and the changed `App.xcscheme` is worth sending to Claude.
+3. The app loads a website, so point it at a server with purchases set up for testing (`docs/MOBILE_BILLING.md`, the
+   sandbox settings). With purchases off on that server, the paywall shows no store prices, as intended.
 4. Run on the Simulator or a connected iPhone. Open the paywall in the app and buy, cancel and restore. Watch
-   Debug, StoreKit, Manage Transactions.
-5. Before a TestFlight or App Store build, set StoreKit Configuration back to "None". An archive ignores it, but leaving
-   it set confuses later testing.
+   Debug, StoreKit, Manage Transactions. Record results under DT-IAP-17 and DT-IAP-18 in `device-test-results.csv`.

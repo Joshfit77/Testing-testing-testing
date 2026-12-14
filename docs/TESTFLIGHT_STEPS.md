@@ -680,7 +680,7 @@ address" (setup guide §14).
    - the commit from `/api/health`;
    - whether sandbox purchases count for this tester (allow-listed, or `REVENUECAT_ALLOW_SANDBOX`).
 2. Results go in `docs/device-testing/device-test-results.csv` (columns
-   `id,area,title,platform,result,actual,evidence,severity,retest_status,tester,date,build`). Keep screenshots
+   `id,area,title,platform,result,actual,evidence,severity,retest_status,tester,date,build,device_model,os_version`). Keep screenshots
    **outside** the repository.
 
 **7.5 First-launch checks (about 15 minutes).** *Who: tester.*
