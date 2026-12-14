@@ -81,7 +81,7 @@ describe("fitness, nutrition and safety review registry", () => {
 
   it("covers the thresholds the external review named", () => {
     const pinned = (file: string, name?: string) => REGISTRY.some((e) => e.pins.some((p) => p.file === file && (name === undefined ? !p.names : !p.names || p.names.includes(name))));
-    expect(pinned("src/lib/domain/calorie-budget.ts", "calorieFloor")).toBe(true);
+    expect(pinned("src/lib/domain/nutrition.ts", "calorieFloor")).toBe(true);
     expect(pinned("src/lib/coach/calorie-guard.ts")).toBe(true);
     expect(pinned("src/lib/coach/plan-review.ts", "WEEKLY_SETS_BLOCK")).toBe(true);
     expect(pinned("src/lib/domain/adaptive-training.ts", "loadIncrementKg")).toBe(true);

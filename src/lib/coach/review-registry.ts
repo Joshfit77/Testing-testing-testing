@@ -93,7 +93,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
     id: "calorie-floor",
     area: "nutrition",
     title: "Lowest daily calories the app suggests without medical supervision",
-    pins: [{ file: CB, names: ["calorieFloor"] }],
+    pins: [{ file: NUT, names: ["calorieFloor"] }],
     kind: "value",
     current: "1,200 kcal a day for women; 1,500 kcal for men and when sex is not on file.",
     source: "\"The commonly used minimums\" (code comment); no reference cited.",
@@ -158,11 +158,11 @@ export const REGISTRY: readonly RegistryEntry[] = [
     pins: [{ file: NUT, names: ["estimateNutritionTargets", "activityFactor"] }],
     kind: "value",
     current:
-      "Mifflin-St Jeor × 1.3 (0–1 training days), 1.45 (up to 3), 1.6 (up to 5) or 1.75 (6–7); without age, height and sex, 29 kcal/kg plus 1 per training day up to 6. Fat loss × 0.85 (−15%), muscle gain × 1.08 (+8%). Rounded to 10 kcal and clamped to 1,200–5,000 kcal for everyone. Protein 1.8 or 1.4 g/kg as the budget. Water 33 ml/kg rounded to 50 ml, clamped to 1,500–5,000 ml. Training days are read as 0 to 7.",
+      "Mifflin-St Jeor × 1.3 (0–1 training days), 1.45 (up to 3), 1.6 (up to 5) or 1.75 (6–7); without age, height and sex, 29 kcal/kg plus 1 per training day up to 6. Fat loss × 0.85 (−15%), muscle gain × 1.08 (+8%). Rounded to 10 kcal and clamped between the member's calorie floor (the calorie-floor entry) and 5,000 kcal. Protein 1.8 or 1.4 g/kg as the budget. Water 33 ml/kg rounded to 50 ml, clamped to 1,500–5,000 ml. Training days are read as 0 to 7.",
     source: "none recorded",
     reviewers: ["registered dietitian", "physician"],
     question:
-      "This older path clamps at 1,200 kcal for everyone, below the 1,500 kcal floor the app uses for men and when sex is not on file (calorieFloor). Should it use the same floor? The water target applies to every member; is 33 ml/kg with a 1,500–5,000 ml range right?",
+      "This older path now uses the same floor as the calorie budget (calorieFloor); it used to clamp at 1,200 kcal for everyone. Are its activity factors and bodyweight rule right? The water target applies to every member; is 33 ml/kg with a 1,500–5,000 ml range right?",
   },
   {
     id: "macro-split",

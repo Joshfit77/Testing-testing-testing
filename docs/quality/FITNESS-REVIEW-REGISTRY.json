@@ -4,7 +4,7 @@
     {
       "id": "calorie-floor",
       "title": "Lowest daily calories the app suggests without medical supervision",
-      "fingerprint": "31ba41e393f2dfc450b9a3d14e69fde5e9ff1cff5d0209769ac73acad71fcbff",
+      "fingerprint": "4ebf70b7d15f483dab408f4be9116abb1b38780f2cc549c0bb5183ee92ff9687",
       "status": "pending-review",
       "approval": null
     },
@@ -46,7 +46,7 @@
     {
       "id": "older-target-estimate",
       "title": "Older target estimate (used only when the calorie-budget fields are not set) and the water target",
-      "fingerprint": "6c4f031d4eaddcc67e2d57015b0df7bdd10842baec69cb760b5a0c865ea4a0d1",
+      "fingerprint": "2b9440fa4b9855cb820949f63595f40ea217d57163653a6494cca9ca95cfbfb7",
       "status": "pending-review",
       "approval": null
     },
