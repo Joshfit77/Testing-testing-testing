@@ -6,6 +6,7 @@ import { sumMacros } from "@/lib/domain/nutrition";
 import { readinessBand, readinessNote } from "@/lib/domain/readiness";
 import { dailyStreak, lastSevenDays, streakNeedsOlderHistory, weeklyStreak } from "@/lib/domain/streak";
 import { startOfWeek } from "@/lib/domain/dates";
+import { assertRead } from "@/lib/supabase/read-error";
 
 export interface DashboardData {
   today: string;
@@ -67,6 +68,9 @@ export async function getDashboardData(supabase: SupabaseClient, userId: string,
     supabase.from("personal_records").select("record_type, value, weight_kg, reps, achieved_at, exercise:exercises(name)").eq("user_id", userId).in("record_type", ["estimated_1rm", "max_weight", "max_duration", "max_reps"]).order("achieved_at", { ascending: false }).limit(6),
     supabase.from("recovery_checkins").select("checked_on, readiness_score").eq("user_id", userId).order("checked_on", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  // The workouts, today's food and the goals are the page's main numbers: a failed read is not "none" (it throws
+  // DatabaseReadError, and the page shows "try again"). The rest are side details and stay best-effort.
+  assertRead("dashboard", sessionsRes, totalRes, todayMealsRes, goalsRes);
 
   const sessionDates = (sessionsRes.data ?? []).map((s) => isoDateInTz(new Date(s.started_at as string), timezone));
   const allDates = await streakDates(supabase, userId, timezone, today, since, sessionDates);

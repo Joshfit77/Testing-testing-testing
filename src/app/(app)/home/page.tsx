@@ -19,7 +19,8 @@ import { hasFeature } from "@/lib/domain/plans";
 import type { ExperienceLevel, PrimaryGoal } from "@/lib/domain/types";
 import { homeLayout, parseLayoutPrefs, type HomeModule } from "@/lib/layout-prefs";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { isReadOutage } from "@/lib/supabase/read-error";
+import { dataUnavailable, getUserPlan, outageOnReadError, requireOnboardedUser } from "@/server/auth";
 import { logError } from "@/server/log";
 import { getWeeklyActivity, type WeeklyActivity } from "@/server/services/activity-summary";
 import { getDashboardData } from "@/server/services/dashboard";
@@ -118,7 +119,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     // The "AI Coach" quick link is shown only while the coach is released to this member (hidden, not removed).
     // The AI Coach quick link only while the coach is available (released, and an AI provider): memberAiAvailability.
     memberAiAvailability(user.id),
-  ]);
+  ]).catch(outageOnReadError);
+  // A failed read of the main numbers is not "none": "try again" instead of 0 ml, no workout in progress, or a default
+  // water goal shown as real (the dashboard and the active program throw for their own reads).
+  if ([inProgressRes, waterRes, goalsRes].some(isReadOutage)) await dataUnavailable();
   // Weekly report card: Pro sees the latest due report (built on open of the reports page); after Pro ends, past
   // reports stay readable, so the card stays while there are any. Nobody else sees an advert here.
   const reportsPro = hasFeature(plan, "weekly_reports");

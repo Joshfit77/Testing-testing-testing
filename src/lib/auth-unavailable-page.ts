@@ -46,6 +46,22 @@ export function logAuthUnavailable(where: AuthUnavailableWhere, requestedPath: s
   console.warn(JSON.stringify({ level: "warn", scope: "auth.unavailable", where, route, heldBack: seen?.held ?? 0, at: new Date(now).toISOString() }));
 }
 
+const lastDataLogged = new Map<"page" | "action", { at: number; held: number }>();
+/**
+ * The same, for a read of the member's data that failed after the sign-in check passed (dataUnavailable in
+ * src/server/auth.ts): its own scope ("data.unavailable") and its own once-per-interval allowance per place.
+ */
+export function logDataUnavailable(where: "page" | "action", requestedPath: string | null | undefined, now = Date.now()): void {
+  const seen = lastDataLogged.get(where);
+  if (seen && now - seen.at < AUTH_UNAVAILABLE_LOG_INTERVAL_MS) {
+    seen.held += 1;
+    return;
+  }
+  lastDataLogged.set(where, { at: now, held: 0 });
+  const route = ("/" + (safeNextPath(requestedPath, "/").split(/[/?#]/)[1] ?? "")).slice(0, 40);
+  console.warn(JSON.stringify({ level: "warn", scope: "data.unavailable", where, route, heldBack: seen?.held ?? 0, at: new Date(now).toISOString() }));
+}
+
 /** Where a page whose sign-in check couldn't reach Auth sends the member: the outage page, with the way back. */
 export function authUnavailableLocation(requestedPath: string | null | undefined): string {
   return `${AUTH_UNAVAILABLE_PATH}?next=${encodeURIComponent(safeNextPath(requestedPath))}`;

@@ -17,6 +17,13 @@ import { starterProgramInput } from "@/lib/domain/starter-program";
 import { onboardingDraftSchema } from "@/lib/domain/onboarding";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+/**
+ * The member's profile couldn't be read (a network error, a 5xx, or no answer in time). Nothing is saved then: without
+ * the profile, an account that finished onboarding long ago would look new, and its answers, program and completion
+ * date would be replaced.
+ */
+const PROFILE_UNREADABLE = "We couldn't load your account just now (you're still signed in). Nothing was changed. Please try again in a moment.";
+
 export async function saveOnboardingAction(input: OnboardingInput & { rebuildProgram?: boolean }): Promise<ActionState> {
   const user = await requireUser();
   const parsed = onboardingSchema.safeParse(input);
@@ -24,7 +31,11 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
   const v = parsed.data;
   const supabase = await getServerSupabase();
 
-  const { data: existing } = await supabase.from("profiles").select("onboarding_completed_at, timezone, wellness_consent_at").eq("id", user.id).single();
+  const { data: existing, error: readError } = await supabase.from("profiles").select("onboarding_completed_at, timezone, wellness_consent_at").eq("id", user.id).single();
+  if (readError) {
+    logError("onboarding.save_read", readError);
+    return actionError(PROFILE_UNREADABLE);
+  }
   const firstTime = !existing?.onboarding_completed_at;
   const today = isoDateInTz(new Date(), existing?.timezone ?? "UTC");
   const rebuild = firstTime || Boolean(input.rebuildProgram);
@@ -122,7 +133,9 @@ export async function saveOnboardingDraftAction(input: unknown): Promise<ActionS
   const parsed = onboardingDraftSchema.safeParse(input);
   if (!parsed.success) return actionError("Couldn't save your progress.");
   const supabase = await getServerSupabase();
-  const { data: profile } = await supabase.from("profiles").select("onboarding_completed_at").eq("id", user.id).maybeSingle();
+  const { data: profile, error: readError } = await supabase.from("profiles").select("onboarding_completed_at").eq("id", user.id).maybeSingle();
+  // Unreadable: whether the plan is already built isn't known, so nothing is kept (the tab keeps its own copy).
+  if (readError) return actionError("Couldn't save your progress.");
   // Nothing to keep once the plan is built (a slow request from an old tab must not bring a draft back).
   if (profile?.onboarding_completed_at) return { ok: true, at: Date.now() };
   const { error } = await supabase.from("onboarding_drafts").upsert({ user_id: user.id, answers: parsed.data }, { onConflict: "user_id" });
@@ -179,7 +192,12 @@ export async function completeOnboardingAction(input: OnboardingPlanInput): Prom
     return actionError("We couldn't finish setting up your plan. Please try again.");
   }
   // Read after the claim: a submission that finished a moment ago is seen here, not built again.
-  const { data: existing } = await supabase.from("profiles").select("onboarding_completed_at, timezone").eq("id", user.id).single();
+  const { data: existing, error: readError } = await supabase.from("profiles").select("onboarding_completed_at, timezone").eq("id", user.id).single();
+  if (readError) {
+    logError("onboarding.complete_read", readError);
+    if (claimed) await supabase.from("onboarding_drafts").update({ completing_at: null }).eq("user_id", user.id);
+    return actionError(PROFILE_UNREADABLE);
+  }
   if (existing?.onboarding_completed_at) {
     if (claimed) await supabase.from("onboarding_drafts").delete().eq("user_id", user.id);
     redirect("/plan");
@@ -188,8 +206,12 @@ export async function completeOnboardingAction(input: OnboardingPlanInput): Prom
   const today = isoDateInTz(new Date(), existing?.timezone ?? "UTC");
   const weeklyChangeKg = rateTowardGoal(v.weightKg, v.goalWeightKg, v.weeklyChangeKg as WeeklyRateKg);
 
+  let alreadyDone = false;
   try {
-    const { error: pErr } = await supabase
+    // Only an account that hasn't finished onboarding: checked by the database in the same write, so even a read that
+    // was wrong (or a second device finishing a moment earlier) can't overwrite a finished member's profile. Nothing
+    // below runs when it matches no row.
+    const { data: updated, error: pErr } = await supabase
       .from("profiles")
       .update({
         display_name: v.displayName,
@@ -203,9 +225,23 @@ export async function completeOnboardingAction(input: OnboardingPlanInput): Prom
         // Dates (today's workout, the food diary, the calendar) follow the member's clock, not the server's.
         ...(isValidTimeZone(v.timeZone) ? { timezone: v.timeZone } : {}),
       })
-      .eq("id", user.id);
+      .eq("id", user.id)
+      .is("onboarding_completed_at", null)
+      .select("id");
     if (pErr) throw pErr;
+    alreadyDone = (updated?.length ?? 0) === 0;
+    if (alreadyDone) {
+      // Finished already: keep everything as it is, and go to the plan as a finished submission does.
+      await supabase.from("onboarding_drafts").delete().eq("user_id", user.id);
+    }
+  } catch (err) {
+    logError("onboarding.complete", err);
+    await supabase.from("onboarding_drafts").update({ completing_at: null }).eq("user_id", user.id);
+    return actionError("We couldn't finish setting up your plan. Please try again.");
+  }
+  if (alreadyDone) redirect("/plan");
 
+  try {
     const { error: aErr } = await supabase.from("onboarding_answers").upsert({
       user_id: user.id,
       primary_goal: v.primaryGoal,
@@ -270,7 +306,7 @@ export async function completeOnboardingAction(input: OnboardingPlanInput): Prom
       "starter",
     );
 
-    const { error: doneErr } = await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("id", user.id);
+    const { error: doneErr } = await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("id", user.id).is("onboarding_completed_at", null);
     if (doneErr) throw doneErr;
     // The unfinished copy has done its job (and held the lock): gone with the plan built.
     const cleared = await supabase.from("onboarding_drafts").delete().eq("user_id", user.id);

@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { getPlans } from "@/lib/domain/plans";
 import { getNativePlatform } from "@/server/native";
-import { getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { dataUnavailable, getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { isReadOutage } from "@/lib/supabase/read-error";
 import { isServiceRoleConfigured } from "@/server/env";
 import { COACH_FEEDBACK_FLAG, isFlagOn } from "@/server/flags";
 import { AiError, getAiUsage } from "@/server/services/ai-coach";
@@ -99,6 +100,8 @@ export default async function CoachPage({
     );
   }
   const usage = usageOrError;
+  // The chat history couldn't be read: "try again", not an empty history.
+  if (isReadOutage(convRes)) await dataUnavailable();
   const plans = getPlans();
   const conversations = convRes.data ?? [];
   const { data: memoryProfile } = await supabase.from("profiles").select("coach_memory_enabled").eq("id", user.id).maybeSingle();
@@ -109,13 +112,16 @@ export default async function CoachPage({
     if (older) selectedConversation = older;
   }
   const selected = selectedConversation?.id ?? null;
-  const { data: msgs } = selected
+  const msgsRes = selected
     ? await supabase
         .from("ai_messages")
         .select("id, role, content, proposal, proposal_status, created_at")
         .eq("conversation_id", selected)
         .order("created_at")
-    : { data: [] };
+    : { data: [], error: null, status: 200 };
+  // A conversation whose messages couldn't be read is not an empty one.
+  if (isReadOutage(msgsRes)) await dataUnavailable();
+  const msgs = msgsRes.data;
 
   // Pro, or a subscription that kept its AI allowance from before the plan change.
   const entitled = usage.chatLimit > 0;

@@ -12,7 +12,7 @@ import { DIETS } from "@/lib/domain/diets";
 import { EQUIPMENT_LABELS, GOAL_LABELS, SECONDARY_GOAL_LABELS, type Equipment, type ExperienceLevel, type SecondaryGoal } from "@/lib/domain/types";
 import { formatWeight } from "@/lib/domain/units";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { requireOnboardedUser } from "@/server/auth";
+import { outageOnReadError, requireOnboardedUser } from "@/server/auth";
 import { loadBudgetContext } from "@/server/services/nutrition-targets";
 import { getActiveProgram } from "@/server/services/training";
 import { memberAiAvailability } from "@/server/ai-release";
@@ -41,7 +41,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
     supabase.from("onboarding_answers").select("secondary_goal, experience, days_per_week, session_minutes, equipment").eq("user_id", user.id).maybeSingle(),
     // "Narrow Gate Biblical AI" is listed only on the full Biblical AI release (flag, kill switch and live-AI rule).
     memberAiAvailability(user.id),
-  ]);
+  ]).catch(outageOnReadError);
   const secondGoal = (secondRes.data?.secondary_goal as SecondaryGoal | null | undefined) ?? null;
   // Why this program: the answers it was built from, in the member's own terms.
   const a = secondRes.data as { experience?: ExperienceLevel | null; days_per_week?: number | null; session_minutes?: number | null; equipment?: Equipment[] | null } | null;

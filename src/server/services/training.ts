@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { assertRead } from "@/lib/supabase/read-error";
 
 export interface DayExercise {
   id: string;
@@ -109,25 +110,32 @@ export async function getProgramDay(supabase: SupabaseClient, dayId: string): Pr
 }
 
 export async function getActiveProgram(supabase: SupabaseClient, userId: string): Promise<ActiveProgram | null> {
-  const { data: up } = await supabase
+  // A failed read is not "no program" (or "program complete"): it throws DatabaseReadError instead.
+  const upRes = await supabase
     .from("user_programs")
     .select("id, program_id, current_week, current_day, program:training_programs(id, slug, name, duration_weeks, days_per_week)")
     .eq("user_id", userId)
     .eq("status", "active")
     .maybeSingle();
+  assertRead("active_program", upRes);
+  const up = upRes.data;
   if (!up) return null;
   const program = up.program as unknown as { id: string; slug: string; name: string; duration_weeks: number; days_per_week: number } | null;
   if (!program) return null;
 
-  const { data: week } = await supabase
+  const weekRes = await supabase
     .from("program_weeks")
     .select("id, focus, is_deload")
     .eq("program_id", program.id)
     .eq("week_number", up.current_week)
     .maybeSingle();
+  assertRead("active_program", weekRes);
+  const week = weekRes.data;
   let today: ProgramDayDetail | null = null;
   if (week) {
-    const { data: day } = await supabase.from("program_days").select("id").eq("week_id", week.id).eq("day_number", up.current_day).maybeSingle();
+    const dayRes = await supabase.from("program_days").select("id").eq("week_id", week.id).eq("day_number", up.current_day).maybeSingle();
+    assertRead("active_program", dayRes);
+    const day = dayRes.data;
     if (day) today = await getProgramDay(supabase, day.id as string);
   }
   return {

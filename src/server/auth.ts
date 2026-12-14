@@ -3,7 +3,8 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
-import { authUnavailableLocation, logAuthUnavailable, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
+import { authUnavailableLocation, logAuthUnavailable, logDataUnavailable, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
+import { DatabaseReadError, isReadOutage } from "@/lib/supabase/read-error";
 import { openedByRecentEmailLink } from "@/lib/auth/password-reset-session";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { isProductionDeployment } from "@/lib/deployment";
@@ -85,11 +86,61 @@ export async function requireUser(): Promise<User> {
   redirect("/login");
 }
 
-export const getProfile = cache(async (userId: string): Promise<ProfileRow | null> => {
+/**
+ * The member's data couldn't be read just now (the database request failed: a network error, a 5xx, or no answer
+ * within its deadline). Like AuthUnavailableError it is not a sign-out, and nothing is missing: a server action answers
+ * "try again" (every handler of AuthUnavailableError handles this too), and a page is sent to the same "try again" page.
+ */
+export class DataUnavailableError extends AuthUnavailableError {
+  constructor() {
+    super();
+    this.message = "Your account couldn't be loaded just now";
+    this.name = "DataUnavailableError";
+  }
+}
+
+/**
+ * A read the request can't go on without has failed. A server action (and an API route, which Next runs in the same
+ * phase) gets DataUnavailableError; a page is sent to the "still signed in, try again" page with the way back, as when
+ * Supabase Auth can't be reached (requireUser). Never "not found" and never onboarding: the data may well exist.
+ */
+export async function dataUnavailable(): Promise<never> {
+  const requestHeaders = await headers();
+  const requestedPath = requestHeaders.get(REQUEST_PATH_HEADER);
+  const action = insideServerAction(requestHeaders);
+  logDataUnavailable(action ? "action" : "page", requestedPath);
+  if (action) throw new DataUnavailableError();
+  redirect(authUnavailableLocation(requestedPath));
+}
+
+/**
+ * For a page's loaders: a read that failed (DatabaseReadError, from a loader that can't show a correct page without
+ * it) becomes dataUnavailable(); anything else is thrown on as it was.
+ */
+export async function outageOnReadError(err: unknown): Promise<never> {
+  if (err instanceof DatabaseReadError) return dataUnavailable();
+  throw err;
+}
+
+/** This request's read of the member's profile row: the row, none (`null`), or `failed` when it couldn't be read. */
+const readProfile = cache(async (userId: string): Promise<{ profile: ProfileRow | null; failed: boolean }> => {
   const supabase = await getServerSupabase();
-  const { data } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-  return (data as ProfileRow | null) ?? null;
+  const result = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+  // No answer (network error, read deadline) or a 5xx: unknown, not "no row". A 4xx keeps its old meaning (null).
+  if (isReadOutage(result)) return { profile: null, failed: true };
+  return { profile: result.error ? null : ((result.data as ProfileRow | null) ?? null), failed: false };
 });
+
+/**
+ * The member's profile, or null when there is no row. A read that failed is not "no row": it goes to dataUnavailable()
+ * (the "try again" page, or DataUnavailableError in a server action), so a member who has finished onboarding is never
+ * sent to onboarding, or treated as having default settings, because the database didn't answer.
+ */
+export async function getProfile(userId: string): Promise<ProfileRow | null> {
+  const { profile, failed } = await readProfile(userId);
+  if (failed) return dataUnavailable();
+  return profile;
+}
 
 /** Require an authenticated user who has finished onboarding. */
 export async function requireOnboardedUser(): Promise<{ user: User; profile: ProfileRow }> {

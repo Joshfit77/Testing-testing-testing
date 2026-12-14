@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { EXERCISE_MEDIA_BUCKET, EXERCISE_MEDIA_IMAGE_MAX_BYTES } from "@/lib/exercise-media";
 import { authenticateRequest } from "@/server/api-auth";
-import { getProfile, sessionHasSecondFactor } from "@/server/auth";
+import { DataUnavailableError, getProfile, sessionHasSecondFactor } from "@/server/auth";
 import { logError } from "@/server/log";
 import { readCappedBytes } from "@/server/read-capped";
 import { ExerciseImageError, stripExerciseImage } from "@/server/services/exercise-media-image";
@@ -22,7 +22,12 @@ export async function POST(request: NextRequest) {
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.error === "forbidden_origin" ? 403 : 401 });
   // The admin pages use the browser session; a bearer token is not accepted here.
   if (auth.via !== "cookie") return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  const profile = await getProfile(auth.user.id);
+  // A profile that couldn't be read is an outage (503, try again), not "not an admin".
+  const profile = await getProfile(auth.user.id).catch((err: unknown) => {
+    if (err instanceof DataUnavailableError) return "unavailable" as const;
+    throw err;
+  });
+  if (profile === "unavailable") return NextResponse.json({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
   if (profile?.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (!(await sessionHasSecondFactor())) return NextResponse.json({ error: "second_factor_required" }, { status: 403 });
 

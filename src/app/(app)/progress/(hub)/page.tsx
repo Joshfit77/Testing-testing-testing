@@ -8,7 +8,7 @@ import { canUseBodyScan } from "@/lib/domain/body-scan";
 import { hasFeature } from "@/lib/domain/plans";
 import { DEFAULT_STEP_GOAL } from "@/lib/domain/steps";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { getUserPlan, outageOnReadError, requireOnboardedUser } from "@/server/auth";
 import { logError } from "@/server/log";
 import { getDashboardData } from "@/server/services/dashboard";
 import { getStepsDaily, type StepsSummary } from "@/server/services/steps";
@@ -29,7 +29,7 @@ export default async function ProgressHubPage() {
     logError("progress.hub.steps", err);
     return null;
   });
-  const [data, steps, plan] = await Promise.all([getDashboardData(supabase, user.id, profile.timezone), stepsPromise, getUserPlan(user.id)]);
+  const [data, steps, plan] = await Promise.all([getDashboardData(supabase, user.id, profile.timezone), stepsPromise, getUserPlan(user.id)]).catch(outageOnReadError);
 
   const sections = [
     {

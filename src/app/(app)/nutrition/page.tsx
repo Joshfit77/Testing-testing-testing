@@ -22,7 +22,8 @@ import { NUTRITION_SCORE_LABEL } from "@/lib/food-iq";
 import { progressPct, sumMacros } from "@/lib/domain/nutrition";
 import { hasFeature } from "@/lib/domain/plans";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { dataUnavailable, getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { isReadOutage } from "@/lib/supabase/read-error";
 import { getAiAllowance } from "@/server/services/ai-coach";
 import { isFoodSearchConfigured } from "@/server/env";
 import { isFlagEnabled } from "@/server/flags";
@@ -216,6 +217,9 @@ export default async function NutritionPage({ searchParams }: { searchParams: Pr
       .not("basis->missing", "is", null)
       .limit(1000),
   ]);
+  // The day's meals, the goals and the water are the diary itself: a failed read is "try again", never "nothing eaten
+  // yet" (which invites logging the same food twice) or "no goal set". The other reads only fill helpers and lists.
+  if ([mealsRes, goalsRes, waterRes].some(isReadOutage)) await dataUnavailable();
   // Only to label Pro tools ("Pro" tag) before the tap; each tool still enforces its own plan on the server.
   const planningIncluded = hasFeature(planRes, "meal_planning");
   // Meal photo is behind its own feature flag, off by default (src/server/meal-photo.ts): while it is off nothing on

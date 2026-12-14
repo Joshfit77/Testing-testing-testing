@@ -1,6 +1,6 @@
 import { AuthRetryableFetchError, type UserResponse } from "@supabase/supabase-js";
 import { publicEnv } from "@/lib/env";
-import { serverSupabaseFetch, serverSupabaseGlobal } from "@/lib/supabase/internal";
+import { serverDatabaseFetch, serverSupabaseGlobal } from "@/lib/supabase/internal";
 
 /**
  * How long checking a member's sign-in may take before it counts as "Auth can't be reached". A healthy check takes
@@ -48,10 +48,10 @@ function malformedTokenResponse(): Response {
  * whose token isn't a JWT is answered as Auth would answer it. With `deadline` (a client that checks the sign-in),
  * once it is aborted every Auth request fails at once (a request in flight is cancelled), so a refresh retried in the
  * background can't complete after the caller has moved on. Everything else, including database requests through the
- * same client, is passed on unchanged.
+ * same client, goes through serverDatabaseFetch (src/lib/supabase/internal.ts), which bounds database reads.
  */
 export function authCheckFetch(deadline?: AbortSignal): typeof fetch {
-  const base = serverSupabaseFetch ?? ((input: string | URL | Request, init?: RequestInit) => fetch(input, init));
+  const base = serverDatabaseFetch;
   const authBase = `${publicEnv.supabaseUrl.replace(/\/$/, "")}/auth/v1/`;
   return (input, init) => {
     const url = urlOf(input);

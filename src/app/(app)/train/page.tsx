@@ -7,7 +7,8 @@ import { MissedSessionsCard } from "@/components/calendar/missed-sessions-card";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/domain/units";
 import { getServerSupabase } from "@/lib/supabase/server";
-import { getUserPlan, requireOnboardedUser } from "@/server/auth";
+import { dataUnavailable, getUserPlan, outageOnReadError, requireOnboardedUser } from "@/server/auth";
+import { isReadOutage } from "@/lib/supabase/read-error";
 import { hasFeature } from "@/lib/domain/plans";
 import { pauseActiveProgramAction } from "@/server/actions/programs";
 import { completedProgramSessions, getActiveProgram } from "@/server/services/training";
@@ -39,7 +40,9 @@ export default async function TrainPage() {
     loadProgramSchedule(supabase, user.id, tz),
     supabase.from("workout_sessions").select("name").eq("user_id", user.id).eq("status", "in_progress").order("started_at", { ascending: false }).limit(1).maybeSingle(),
     getUserPlan(user.id),
-  ]);
+  ]).catch(outageOnReadError);
+  // Not knowing whether a workout is in progress is not "none in progress" (Start would begin another one).
+  if (isReadOutage(inProgressRes)) await dataUnavailable();
   const canBuild = hasFeature(plan, "custom_program_builder");
   // Same gate as /train/review: Pro, or a subscription that kept its AI allowance.
   const canReview = (await getAiAllowance(user.id, plan)).chatLimit > 0;
