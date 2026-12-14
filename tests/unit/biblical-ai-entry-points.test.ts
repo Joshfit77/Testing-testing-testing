@@ -88,7 +88,7 @@ describe("the member-reachable surface: exactly two entry points can produce a B
     expect(prompts.sort()).toEqual(["src/lib/biblical-ai/prompt.ts", MANIFEST, SERVICE].sort());
     expect(read(MANIFEST)).not.toMatch(/withAiRequest|@anthropic-ai\/sdk|messages\.create|reserve_bible_ai_usage|reserve_ai_usage/);
     // From the server it takes only the passage planner's instruction text, never anything that sends a request.
-    const serverImports = [...read(MANIFEST).matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/server\/([^"]+)"/g)].map((m) => `${m[2]}: ${m[1].split(",").map((n) => n.trim()).filter(Boolean).sort().join(", ")}`);
+    const serverImports = [...read(MANIFEST).matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/server\/([^"]+)"/g)].map((m) => `${m[2] ?? ""}: ${(m[1] ?? "").split(",").map((n) => n.trim()).filter(Boolean).sort().join(", ")}`);
     expect(serverImports).toEqual(["services/biblical-ai-passage-planner: PLANNER_VARIANTS, plannerSystem"]);
     expect(read(MANIFEST)).not.toMatch(/from\s*"@\/server\/(?!services\/biblical-ai-passage-planner")/);
     // Neither entry point builds its own request or reserves anything itself.
