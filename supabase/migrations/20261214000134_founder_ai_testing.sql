@@ -27,7 +27,8 @@
 -- 5. Settlement cannot be skipped: when the usage row is closed (finalize_ai_usage, or release_ai_usage's "counted"),
 --    a trigger settles the founder row at the recorded cost; release_founder_ai_test settles at the charge on a failure,
 --    and at no less than the hold when what was billed can't be known (cut off, cancelled, unreadable); a usage row
---    deleted while still open (stale-hold cleanup after a server died) settles at its hold.
+--    deleted while still open (stale-hold cleanup after a server died) settles at its hold. A request that settles above
+--    its hold is still recorded in full, and stops its approval at once (founder_ai_test_stop_if_over, audited).
 -- 6. ai_usage_events.founder_test marks the usage rows of founder test requests.
 --
 -- Roll back (the server code before this migration ignores all of it):
@@ -37,6 +38,7 @@
 --   drop function if exists public.founder_ai_test_settle_on_delete();
 --   drop function if exists public.reserve_founder_ai_test(uuid, uuid, text, text, text, integer, bigint, integer, integer, integer, bigint, text, bigint);
 --   drop function if exists public.release_founder_ai_test(uuid, bigint, text);
+--   drop function if exists public.founder_ai_test_stop_if_over(uuid);
 --   drop function if exists public.founder_ai_test_ticket();
 --   drop function if exists public.founder_ai_test_status();
 --   drop function if exists public.founder_ai_test_totals();
@@ -405,6 +407,41 @@ revoke all on function public.reserve_founder_ai_test(uuid, uuid, text, text, te
 grant execute on function public.reserve_founder_ai_test(uuid, uuid, text, text, text, integer, bigint, integer, integer, integer, bigint, text, bigint) to service_role;
 
 -- ------------------------------------------------------------------------------------------------ 8. settlement
+-- A request that cost more than it held stops its approval at once (the holds are sized so this should never happen;
+-- if it does, the caps can no longer be trusted to bound the next request). The cost is still recorded in full, the
+-- approval is revoked with no administrator named, and the audit log records it. Nothing more starts until a new
+-- approval. Called only from the settlement functions below.
+create or replace function public.founder_ai_test_stop_if_over(p_usage_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_approval uuid;
+  v_held bigint;
+  v_settled bigint;
+  v_count integer;
+begin
+  select f.approval_id, f.held_micros, f.settled_micros into v_approval, v_held, v_settled
+    from public.founder_ai_test_requests f
+    where f.usage_id = p_usage_id and f.status = 'settled';
+  if v_approval is null or v_settled <= v_held then
+    return;
+  end if;
+  update public.founder_ai_test_approvals a
+    set revoked_at = now(), revoke_reason = 'Stopped automatically: a request cost more than it held'
+    where a.id = v_approval and a.revoked_at is null and a.superseded_at is null;
+  get diagnostics v_count = row_count;
+  if v_count > 0 then
+    insert into public.admin_audit_logs (actor_id, action, entity_type, entity_id, details)
+      values (null, 'founder_ai_test.auto_stop', 'founder_ai_test_approval', v_approval::text,
+              jsonb_build_object('held_micros', v_held, 'settled_micros', v_settled));
+  end if;
+end;
+$$;
+revoke all on function public.founder_ai_test_stop_if_over(uuid) from public, anon, authenticated;
+
 -- A failed founder request: settled at what the provider billed, then released as any request (release_ai_usage), with
 -- the same charge so the app-wide figures agree. When what was billed can't be known (cut off by a time-out or a
 -- cancel, a reply the app couldn't read, an unknown failure, a server that died), it is settled at no less than its
@@ -429,6 +466,9 @@ begin
     set settled_micros = v_charge, status = 'settled', settled_at = now(), failure_kind = coalesce(p_failure_kind, 'unknown')
     where f.usage_id = p_usage_id and f.status = 'held'
       and exists (select 1 from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null);
+  if found then
+    perform public.founder_ai_test_stop_if_over(p_usage_id);
+  end if;
   return query select * from public.release_ai_usage(p_usage_id, v_charge, p_failure_kind);
 end;
 $$;
@@ -446,6 +486,9 @@ begin
     update public.founder_ai_test_requests f
       set settled_micros = greatest(coalesce(new.cost_micros, 0), 0), status = 'settled', settled_at = now(), model = new.model, failure_kind = new.failure_kind
       where f.usage_id = new.id and f.status = 'held';
+    if found then
+      perform public.founder_ai_test_stop_if_over(new.id);
+    end if;
   end if;
   if new.latency_ms is distinct from old.latency_ms or new.answer_source is distinct from old.answer_source or new.model is distinct from old.model then
     update public.founder_ai_test_requests f

@@ -839,6 +839,9 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 134 | body            | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | founder_test_assistant && delete from public.founder_ai_test_tickets && pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0)) && founder_test_inert && founder_test_not_approved && founder_test_total_cap && founder_test_daily_cap && public.reserve_ai_usage( && set founder_test = true
 134 | function        | public.release_founder_ai_test(uuid,bigint,text) | security_definer search_path=public
 134 | no_execute      | public.release_founder_ai_test(uuid,bigint,text) | public,anon,authenticated
+134 | function        | public.founder_ai_test_stop_if_over(uuid) | security_definer search_path=public
+134 | no_execute      | public.founder_ai_test_stop_if_over(uuid) | public,anon,authenticated
+134 | body            | public.founder_ai_test_stop_if_over(uuid) | v_settled <= v_held && revoked_at = now() && founder_ai_test.auto_stop
 134 | function        | public.founder_ai_test_totals() | security_definer search_path=public
 134 | no_execute      | public.founder_ai_test_totals() | public,anon,authenticated
 134 | no_execute      | public.founder_ai_test_hold(text,text) | public,anon,authenticated

@@ -252,17 +252,30 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     expect((await svc.rpc("release_ai_usage", { p_usage_id: d.usage_id, p_charge_micros: 0, p_failure_kind: "timeout" })).error).toBeNull();
     expect(sql(`select settled_micros from public.founder_ai_test_requests where id = '${d.request_id}'`)).toEqual([[String(FAST)]]);
 
-    // A cost above the hold is recorded in full, and the next request is refused once committed + hold passes the cap.
+    // A cost above the hold is recorded in full (what was billed), and it stops the approval at once: nothing more can
+    // start until a new approval, which the audit log records.
+    const approvalId = sql(`select id from public.founder_ai_test_approvals where revoked_at is null and superseded_at is null`)[0]![0]!;
     const e = row(await reserve());
     expect((await svc.rpc("finalize_ai_usage", { p_usage_id: e.usage_id, p_model: "test-model", p_input_tokens: 1, p_output_tokens: 1, p_cost_micros: 900_000, p_cache_read_tokens: 0, p_cache_write_tokens: 0, p_no_cache_cost_micros: 900_000 })).error).toBeNull();
     expect(committed().total).toBe(12_345 + SMART + 4_321 + SMART + FAST + 900_000);
-    expect((await reserve()).error?.message).toContain("founder_test_total_cap");
+    expect(sql(`select revoked_at is not null, revoke_reason from public.founder_ai_test_approvals where id = '${approvalId}'`)).toEqual([["t", "Stopped automatically: a request cost more than it held"]]);
+    expect(sql(`select action, details ->> 'settled_micros' from public.admin_audit_logs where entity_id = '${approvalId}' and action = 'founder_ai_test.auto_stop'`)).toEqual([["founder_ai_test.auto_stop", "900000"]]);
+    expect((await ticket()).error?.message).toContain("founder_test_not_approved");
 
     // Settled rows can't be changed or removed, even by the service role.
     expect((await svc.from("founder_ai_test_requests").update({ settled_micros: 0 }).eq("id", e.request_id)).error).not.toBeNull();
     expect((await svc.from("founder_ai_test_requests").delete().eq("id", e.request_id)).error).not.toBeNull();
     expect(sql(`select settled_micros from public.founder_ai_test_requests where id = '${e.request_id}'`)).toEqual([["900000"]]);
     state.wipeRequests();
+
+    // The same when a failure is released at a charge above its hold.
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const f = row(await reserve({ p_tier: "fast" }));
+    expect((await svc.rpc("release_founder_ai_test", { p_usage_id: f.usage_id, p_charge_micros: 50_000, p_failure_kind: "invalid_output" })).error).toBeNull();
+    expect(sql(`select settled_micros from public.founder_ai_test_requests where id = '${f.request_id}'`)).toEqual([["50000"]]);
+    expect((await ticket()).error?.message).toContain("founder_test_not_approved");
+    state.wipeRequests();
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
   });
 
   it("founder spend counts inside the app-wide budgets, and the app-wide daily limit still refuses", async () => {
