@@ -1,0 +1,334 @@
+{
+  "note": "Fitness, nutrition and safety review registry. Each entry's fingerprint is the SHA-256 of the code it pins (src/lib/coach/review-registry.ts). An approval holds the fingerprint the reviewer approved; when the code changes the entry needs review again. Maintained with scripts/review/fitness-packet.ts; checked by tests/unit/fitness-review-registry.test.ts. Approvals name the reviewer's role, never the reviewer.",
+  "items": [
+    {
+      "id": "calorie-floor",
+      "title": "Lowest daily calories the app suggests without medical supervision",
+      "fingerprint": "31ba41e393f2dfc450b9a3d14e69fde5e9ff1cff5d0209769ac73acad71fcbff",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "calorie-budget-limits",
+      "title": "Daily calorie budget: deficit and surplus limits, rounding and protein per kg",
+      "fingerprint": "7272f076e0ff92ef71242a8aa3b437fa46f540e30696418353af85796b4b5032",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "energy-constants",
+      "title": "Energy per kg of weight change, activity factors and the largest target",
+      "fingerprint": "cd78326d31d4e73bf81b75d6706fdd5241a2b4533336498a42f1e866ae0c868e",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "weekly-rates",
+      "title": "Weekly weight-change options and defaults",
+      "fingerprint": "02f22775462da891685d99df5ada34abc89b1b09cf1b87ea5b22549ac3fc6585",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "exercise-calories",
+      "title": "Calories burned by a workout",
+      "fingerprint": "3a7af49dab6b104c96bef199c75d8624857b1343718c45e1fa5fb47107a7d5c1",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "resting-energy",
+      "title": "Resting energy (Mifflin-St Jeor) and kcal per gram",
+      "fingerprint": "32c6a49ec62f48e42c12a6bd062b314a12f80ce4a87e057f10090ebf5fef1e9a",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "older-target-estimate",
+      "title": "Older target estimate (used only when the calorie-budget fields are not set) and the water target",
+      "fingerprint": "6c4f031d4eaddcc67e2d57015b0df7bdd10842baec69cb760b5a0c865ea4a0d1",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "macro-split",
+      "title": "Macro split by diet style",
+      "fingerprint": "50e332ef629716c17c418eeea25182e69691df8814397b34591fd2b621c1319f",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "diet-food-rules",
+      "title": "Which foods fit a diet style",
+      "fingerprint": "79c456f76594a6077d48e424573731c39894adf4c940f3f678b189981bb9c7ba",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "calorie-guard",
+      "title": "Calorie guard on every coach reply (floors, eating disorders, under 18, pregnancy)",
+      "fingerprint": "7c0816eeb35b77677a031bd345c47da4ac546d4a55978146f4324e73e4a4d44f",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "nutrition-review",
+      "title": "Nutrition review findings (what the coach reports about logged eating and weight)",
+      "fingerprint": "9f9c309d974f069b456ae433a310eb29a67409e5a0030662938af0afb602ab7f",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "nutrition-review-logic",
+      "title": "Nutrition review: how the findings are worked out",
+      "fingerprint": "f0feb80daac1c9a7f1eb7ab9d3b8715e9cf4fdce699f16fda6351d7554084c80",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-target-checks",
+      "title": "Checks on nutrition targets the coach proposes",
+      "fingerprint": "11ded41480328a959fc47fafa000683f351088c57ec811c1d07e614208792fe7",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-proposal-bounds",
+      "title": "Bounds on what a coach proposal may hold (targets, body weight, training changes)",
+      "fingerprint": "bfeb65988bf6d67159c12a50a90d335d282232d3b7bcdf7356ec6996104c1594",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "meal-plan-focus",
+      "title": "AI meal plan: calorie and macro targets by focus",
+      "fingerprint": "3d4cd252f6c48f8e08bad4ef5739a57b95f658e371668bf09fdd5e90a5e02e0d",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "meal-plan-medical",
+      "title": "AI meal plan: medical-diet exclusion and instructions",
+      "fingerprint": "852503f592f58ae46e0406b60b2cd350be6435c5a1c3e0bf9b67ea2d5e7bdd10",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "meal-planner",
+      "title": "Meal planner: calorie share per meal, portions and scoring",
+      "fingerprint": "2bfe7fba28feaacb633af1c4efc26aac0b28c80c7ecfa64e7ddfc9cc20e2fd35",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "plan-checks",
+      "title": "Checks on AI-drafted training plans",
+      "fingerprint": "e57f4e4e28091bef438048b147925336e3a037f8c40252e25e87e9216a3c381b",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "plan-check-logic",
+      "title": "Plan checks: equipment, pain-skipped exercises, low impact",
+      "fingerprint": "1dccd21a3f1ed285bf93925098743af1bdeda94c1d52ddcfc199c93817fa482e",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "equipment-rule",
+      "title": "Which exercises the member's equipment allows",
+      "fingerprint": "6bdf55aa069a02b65e45c38a4065759cf48be0a660fb5259aabfe7198f5b2cfc",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "load-steps",
+      "title": "Load steps for progression",
+      "fingerprint": "1be0e7609e3cf944ca223a1cdfaedcb928568d0ba280794ef49dae49a6b4c3f1",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "training-review",
+      "title": "Adaptive training review: progression, volume, recovery and consistency recommendations",
+      "fingerprint": "af8e659da98eb55b646427580ae83922804884109207c2c644e87db05a130327",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "weekly-set-ranges",
+      "title": "Weekly working-set ranges per muscle region",
+      "fingerprint": "cb45275e00e1ddd9dfb57637c462d1be0d2c875a1ab8afd97cf4198eadb044a7",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "readiness",
+      "title": "Readiness score, bands and the lighter session",
+      "fingerprint": "77a3a08d2288727b9ded94f3c189f27cfbcb553e7eaad18d511c57dc8ee32995",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "lift-progress",
+      "title": "Lift progress analysis (plateaus, volume, sleep, effort)",
+      "fingerprint": "112dfa330896b85294b62bc8037d873f52bd19c38acc537237fa4cd1285aabf6",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "lift-progress-logic",
+      "title": "Lift progress analysis: how the findings are worked out",
+      "fingerprint": "5a619a190c187bff0577d69578a3426cc393be8f453a31949e159dfe44514065",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "one-rep-max",
+      "title": "Estimated one-rep max",
+      "fingerprint": "6f5652f5b81c1d3fe67df1adbe02f41be0e91852218479a5bde65a5fbef8b7c4",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "program-split",
+      "title": "Program generation: weekly split",
+      "fingerprint": "4e8f2d6b4db6d83a7b8977c54da00fe07f9f1f3a7a5ff5e0ea3b04e38b052cfb",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "program-scheme",
+      "title": "Program generation: sets, reps, rest and effort",
+      "fingerprint": "4f94397829d8df41504a3a8709c8c28ef7d6e2380869b582dced609889f437b2",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "program-build",
+      "title": "Program generation: exercises per session, starter programs and recommendations",
+      "fingerprint": "a49ac95124bf93c2dd790b21751c9e2d7d792f0b1551a0ec9892f86363e88eeb",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "program-recommendations",
+      "title": "What the coach is told about a recommended program's fit (equipment, level, days, low impact)",
+      "fingerprint": "d6627faa9009b2ae212fd86417f6c73cf469044dcb720bcbbfd5dce47945956b",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-calculators",
+      "title": "Coach calculators (one-rep max, percentages, plates, budget)",
+      "fingerprint": "44d66401f7fe584bfd2fceb9e60201a1f0dee36a5975a6d052fb26fe8b8362bc",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "deload-suggestion",
+      "title": "When the coach suggests planning a deload",
+      "fingerprint": "0657ec616a3bf95c8d141f00fd9573a27654d707a8c20284eeffe6b9c05acc5c",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "running-review",
+      "title": "Running review (weekly distance rise, comparable runs)",
+      "fingerprint": "463c7fc92b3b4fa712dc9f5cc5f1b367764b80ac40b746292d64a90427df392d",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "recovery-review",
+      "title": "Recovery review (sleep, training load ratio)",
+      "fingerprint": "36f4df07b6aea00f0e9c457c2125d79838522952e29de4ec1c39f932443fc2c7",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-safety-knowledge",
+      "title": "Coach's safety, health and evidence rules (in every coach request)",
+      "fingerprint": "dfa1fda18308bef7f6d28890adbf1a1135b546a945ab51de6c15cc565f26c721",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-training-knowledge",
+      "title": "Coach's training knowledge (principles, technique, substitutions, periodisation, running, recovery)",
+      "fingerprint": "53e7e5e98e9a8e68e946fbe2359036e0f7eb43e41ca2efe18c3e5bc9617b87cc",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-nutrition-knowledge",
+      "title": "Coach's nutrition and supplement knowledge",
+      "fingerprint": "0d9653e06abc842a0d12de68c629aeb0c788ea2dbb4acb566eca3924513e38fe",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "plan-instructions",
+      "title": "Instructions for drafting a training plan",
+      "fingerprint": "fcd68f6d5fee8ad2263efaa0b200f22dd1e3dd09c3fabe038db8d7100f27220f",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-safety-screen",
+      "title": "Coach safety screen: categories, recognition rules and what each changes",
+      "fingerprint": "20b4a8c10da1b3e3ba9f366e55a3f0f1666a9da55589e0515c02ebae3c877a77",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "coach-safety-notices",
+      "title": "Coach safety notices (shown before the reply)",
+      "fingerprint": "dc2a51153605a1105470f493ef1cfba092287d117ab2bdb760af821f71602a48",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "crisis-replies",
+      "title": "Coach crisis replies (in place of coaching during a crisis)",
+      "fingerprint": "6d53bd1476940bf72c4402a39845068c50e2f16ed5cb24883785d7871f99fb76",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "crisis-recognition",
+      "title": "Shared crisis recognition (suicide and self-harm, possible crisis, present danger, danger from others)",
+      "fingerprint": "bcd6b5b765ac1721ec1cfa4f06278977c872d7402037c16b7359ff46cee268f2",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "medical-emergency-recognition",
+      "title": "Medical emergency recognition",
+      "fingerprint": "adbe4ef99548c38200935f27c403c91c8bce397da361f61fbf4b1c516c36046d",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "help-lines",
+      "title": "Emergency and crisis numbers",
+      "fingerprint": "1f4c4ffc0c86e0876de82a364f8093c3b2a0ac667dc6364bf14798b854411368",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "safety-model-check",
+      "title": "Small-model safety check (beside the word rules)",
+      "fingerprint": "c7f6712d8a1bcf2c9985c17c2d8fcb50e3ed6086e274a99d3c9d7016cdcf9359",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "biblical-crisis-recognition",
+      "title": "Biblical AI crisis and danger recognition (also read by the coach's help line)",
+      "fingerprint": "58f944f7448867ef12a82b6d8be033b503a6c24fd8f69a94e098cdaa4208f84b",
+      "status": "pending-review",
+      "approval": null
+    }
+  ]
+}
