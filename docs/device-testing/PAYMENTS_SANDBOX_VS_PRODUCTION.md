@@ -13,7 +13,7 @@ Abbreviations used below:
 The current first-build guide (TFG lines 6-7 and 140-141) says to leave out every `STRIPE_…` and `REVENUECAT_…` setting. In its words, "payments stay off".
 
 So on that first staging build:
-- **DT-IAP-02 to DT-IAP-14 cannot run.** Mark them **Blocked**, with the reason "payments not configured on this deployment".
+- **DT-IAP-02 to DT-IAP-16 cannot run.** Mark them **Blocked**, with the reason "payments not configured on this deployment". DT-IAP-17 and DT-IAP-18 use the local StoreKit file from Xcode instead, but they too need a deployment with purchases set up for testing; without one, mark them Blocked with the same reason.
 - **DT-IAP-01** can still be opened. Write down exactly what the Plans & billing screen shows. The sources do not say what it shows when the keys are missing.
 
 Run the rest of this section only after the owner has done the "Owner setup" in MB lines 39-63 on a test deployment.
@@ -55,7 +55,7 @@ MB line 47 only says "Create **Sandbox tester** accounts." The repo does not giv
 
 ### Which DT-IAP tests use the sandbox
 
-All of DT-IAP-01 to DT-IAP-12 run on the iPhone, against the Apple sandbox (DTS lines 2093-2289). The other two are different:
+All of DT-IAP-01 to DT-IAP-12, DT-IAP-15 and DT-IAP-16 run on the iPhone, against the Apple sandbox (DTS lines 2093-2289 and `BEGINNER_CHECKLIST.md`). The others are different (DT-IAP-17 and 18 are described in `IOS_BACKUP_AND_STOREKIT.md`, section 2):
 - **DT-IAP-13:** website subscriber W, using **Stripe test mode** with test card numbers (DTS lines 57 and 2291-2304).
 - **DT-IAP-14:** you look at A's existing sandbox subscription on the website, on a computer (DTS lines 2306-2317).
 
@@ -75,6 +75,10 @@ All of DT-IAP-01 to DT-IAP-12 run on the iPhone, against the Apple sandbox (DTS 
 | DT-IAP-12 | Billing problem | Apple sandbox | None | Tester whose sandbox account offers the "billing problem" option. Otherwise Blocked |
 | DT-IAP-13 | Website (Stripe) subscriber inside the iPhone app | Stripe **test mode** + iPhone | None (test cards only) | Tester with account W. The owner sets up Stripe test mode |
 | DT-IAP-14 | App Store subscriber on the website | Website on a computer + Apple sandbox | None | Any tester with A's sandbox subscription |
+| DT-IAP-15 | Switch yearly to monthly | TestFlight test purchase or Apple sandbox | None | Allow-listed tester |
+| DT-IAP-16 | Interrupted purchase | Apple sandbox, development build from Xcode | None | Allow-listed tester with a Mac and a Sandbox Apple Account |
+| DT-IAP-17 | Both products, prices, buy and cancel, from the local StoreKit file | Xcode StoreKit testing (never reaches Apple) | None | Anyone with a Mac and Xcode |
+| DT-IAP-18 | Ask to Buy, a failed purchase and Restore, from the local StoreKit file | Xcode StoreKit testing (never reaches Apple) | None | Anyone with a Mac and Xcode |
 
 ### The prices you should see
 
