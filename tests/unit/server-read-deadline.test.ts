@@ -83,6 +83,37 @@ describe("the deadline on server-side database reads", () => {
     expect(await f(`${REST}/profiles?select=*`, { method: "GET" })).toBe(answer);
   });
 
+  it("once a read's body has been read, its timer is gone: nothing is aborted when the deadline would have passed", async () => {
+    const seen: Seen[] = [];
+    const f = withReadDeadline(async (input, init) => {
+      seen.push({ url: String(input), method: "GET", signal: init?.signal });
+      return new Response('[{"id":1}]', { status: 200 });
+    });
+    const res = await f(`${REST}/profiles?select=*`, { method: "GET" });
+    expect(await res.text()).toBe('[{"id":1}]');
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(SERVER_READ_DEADLINE_MS * 2);
+    expect(seen[0]!.signal!.aborted).toBe(false);
+  });
+
+  it("a response without a body (a HEAD count) clears its timer at once", async () => {
+    const f = withReadDeadline(async () => new Response(null, { status: 200, headers: { "content-range": "*/3" } }));
+    await f(`${REST}/meals?select=*`, { method: "HEAD" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a body that hasn't been read yet is still bounded: the deadline aborts it", async () => {
+    const seen: Seen[] = [];
+    const f = withReadDeadline(async (input, init) => {
+      seen.push({ url: String(input), method: "GET", signal: init?.signal });
+      return new Response('[]', { status: 200 });
+    });
+    await f(`${REST}/profiles?select=*`, { method: "GET" });
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(SERVER_READ_DEADLINE_MS);
+    expect(seen[0]!.signal!.aborted).toBe(true);
+  });
+
   it("writes are never cut short: POST (an RPC or an insert), PATCH, PUT and DELETE go out unchanged", async () => {
     const seen: Seen[] = [];
     const f = withReadDeadline(hangingFetch(seen));

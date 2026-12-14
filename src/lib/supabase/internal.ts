@@ -89,8 +89,13 @@ export function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
  * whichever comes first, and a read the caller stopped fails as before. Writes (POST, PATCH, PUT, DELETE, including any
  * RPC sent as a POST) are never cut short: stopping the wait doesn't stop the database, so a write that went through
  * would be reported as failed and tried again. Auth and Storage requests pass through unchanged (Auth has its own
- * bound, src/lib/supabase/auth-check.ts). Every read now carries a signal, which also means Next.js doesn't keep its own
- * per-request copy of the response (it only does that for requests without one).
+ * bound, src/lib/supabase/auth-check.ts). Every read now carries a signal, so Next.js no longer de-duplicates these
+ * requests within a render (it only does that for requests without one); none of the pages measured relied on that.
+ * This is not a fix for the server's memory growth under sustained load: it was measured still growing with this in
+ * place, and that remains an open item.
+ *
+ * The timer stops once the body has been read (or at once when there is none), so a finished read isn't held, or
+ * aborted, until the deadline passes.
  */
 export function withReadDeadline(base: typeof fetch, ms = SERVER_READ_DEADLINE_MS): typeof fetch {
   return async (input, init) => {
@@ -101,14 +106,37 @@ export function withReadDeadline(base: typeof fetch, ms = SERVER_READ_DEADLINE_M
     const timer = setTimeout(() => deadline.abort(new ServerReadDeadlineError(ms)), ms);
     (timer as { unref?: () => void }).unref?.();
     const own = init?.signal ?? (input instanceof Request ? input.signal : null);
+    let res: Response;
     try {
-      return await base(input, { ...init, signal: own ? eitherSignal(own, deadline.signal) : deadline.signal });
+      res = await base(input, { ...init, signal: own ? eitherSignal(own, deadline.signal) : deadline.signal });
     } catch (err) {
       clearTimeout(timer);
       if (deadline.signal.aborted && !own?.aborted) throw new ServerReadDeadlineError(ms);
       throw err;
     }
+    return stopTimerWhenRead(res, timer);
   };
+}
+
+const BODY_READERS = ["text", "json", "arrayBuffer", "blob", "bytes"] as const;
+
+/** `res`, whose deadline `timer` is cleared at once if it has no body, else when one of its body readers settles. */
+function stopTimerWhenRead(res: Response, timer: ReturnType<typeof setTimeout>): Response {
+  const stop = () => clearTimeout(timer);
+  if (!res.body) {
+    stop();
+    return res;
+  }
+  for (const name of BODY_READERS) {
+    const read = (res as unknown as Record<string, unknown>)[name];
+    if (typeof read !== "function") continue;
+    Object.defineProperty(res, name, {
+      configurable: true,
+      writable: true,
+      value: (...args: unknown[]) => (read.apply(res, args) as Promise<unknown>).finally(stop),
+    });
+  }
+  return res;
 }
 
 /**
