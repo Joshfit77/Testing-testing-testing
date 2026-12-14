@@ -114,7 +114,7 @@ const ceilingTables = () =>
 type FunctionReason =
   | { kind: "admin-only"; why: string }
   | { kind: "one-row-per-member"; why: string }
-  | { kind: "capped-in-function"; fn: string; caps: string[]; why: string; alsoBounded?: string; roots?: string[]; unique?: string[]; constraint?: string }
+  | { kind: "capped-in-function"; fn: string; caps: string[]; why: string; alsoBounded?: string; roots?: string[]; unique?: string[]; constraint?: string; adminFirst?: boolean }
   | { kind: "unique-key"; columns: string[]; writers: string[]; roots: string[]; contains: Record<string, string[]>; notMemberCallable: string[]; why: string; alsoBounded?: string };
 
 /**
@@ -125,6 +125,10 @@ const FUNCTION_WRITTEN: Record<string, FunctionReason> = {
   admin_audit_logs: { kind: "admin-only", why: "written only after the function has checked is_admin()" },
   ai_budget_settings: { kind: "admin-only", why: "written only after the function has checked is_admin()" },
   ai_budget_settings_audit: { kind: "admin-only", why: "written only after the function has checked is_admin()" },
+  founder_ai_test_approvals: {
+    kind: "admin-only",
+    why: "written only after the function has checked is_admin(); each row is an audited approval quoting its amounts, and history is kept on purpose",
+  },
   social_profiles: { kind: "one-row-per-member", why: "claim_username: primary key is user_id" },
   friend_requests: { kind: "capped-in-function", fn: "send_friend_request", caps: ["r.created_at > now() - interval '24 hours') >= 20", "raise exception 'request_limit'"], why: "at most 20 requests in 24 hours" },
   user_reports: { kind: "capped-in-function", fn: "report_user", caps: ["r.created_at > now() - interval '24 hours') >= 5", "raise exception 'report_limit'"], why: "at most 5 reports in 24 hours" },
@@ -132,6 +136,18 @@ const FUNCTION_WRITTEN: Record<string, FunctionReason> = {
   storage_upload_reservations: { kind: "capped-in-function", fn: "reserve_storage_upload", caps: ["v_max_day bigint := 30", "v_usage.today + v_pending >= v_max_day", "return 'limit'"], why: "at most 30 uploads a day per bucket, pending reservations included" },
   accountability_partnerships: { kind: "capped-in-function", fn: "accept_accountability_invite", caps: ["raise exception 'invite_used'", "update public.accountability_invites set used_at = now()"], why: "one partnership per unused invite code, which the function marks used; invites have the daily ceiling", alsoBounded: "accountability_invites" },
   accountability_shares: { kind: "capped-in-function", fn: "accept_accountability_invite", caps: ["raise exception 'invite_used'", "update public.accountability_invites set used_at = now()"], why: "two rows per new partnership (see accountability_partnerships)", alsoBounded: "accountability_invites" },
+  founder_ai_test_tickets: {
+    kind: "capped-in-function",
+    fn: "founder_ai_test_ticket",
+    adminFirst: true,
+    caps: [
+      "pg_advisory_xact_lock(hashtextextended('founder_ai_test_ticket:' || v_uid::text, 0))",
+      "delete from public.founder_ai_test_tickets t where t.expires_at < now() - interval '1 minute'",
+      "where t.user_id = v_uid) >= 200 then",
+      "raise exception 'founder_test_ticket_limit'",
+    ],
+    why: "administrators only (checked first); expired tickets are removed on every call and a caller holding 200 gets no more, counted under a per-caller lock",
+  },
   // Written by helpers that members cannot call themselves, reached from the functions they can.
   friendships: {
     kind: "capped-in-function",
@@ -576,14 +592,15 @@ describe("member-insertable tables are bounded", () => {
         continue;
       }
       const reason = FUNCTION_WRITTEN[table]!;
+      // The guard sits in the function that writes, so it runs however that function is reached.
+      const adminFirst = (fn: string) => {
+        const body = psql(`select prosrc from pg_proc where proname = '${fn}' and pronamespace = 'public'::regnamespace`).toLowerCase();
+        const guard = body.indexOf("not public.is_admin()");
+        expect(guard, `${table}: ${fn} checks is_admin()`).toBeGreaterThan(-1);
+        expect(guard, `${table}: ${fn} checks is_admin() before its first insert`).toBeLessThan(body.indexOf("insert into"));
+      };
       if (reason.kind === "admin-only") {
-        // The guard sits in the function that writes, so it runs however that function is reached.
-        for (const fn of fns) {
-          const src = psql(`select prosrc from pg_proc where proname = '${fn}' and pronamespace = 'public'::regnamespace`).toLowerCase();
-          const guard = src.indexOf("not public.is_admin()");
-          expect(guard, `${table}: ${fn} checks is_admin()`).toBeGreaterThan(-1);
-          expect(guard, `${table}: ${fn} checks is_admin() before its first insert`).toBeLessThan(src.indexOf("insert into"));
-        }
+        for (const fn of fns) adminFirst(fn);
       } else if (reason.kind === "one-row-per-member") {
         const pk = psql(`
           select string_agg(a.attname, ',' order by a.attnum) from pg_index i
@@ -600,6 +617,7 @@ describe("member-insertable tables are bounded", () => {
         if (reason.alsoBounded) expect(covered.has(reason.alsoBounded), `${table}: ${reason.alsoBounded} has the ceiling`).toBe(true);
         if (reason.unique) expect(uniqueKeys(table), `${table}: unique key`).toContain(reason.unique.join(","));
         if (reason.constraint) expect(psql(`select count(*) from pg_constraint where conrelid = 'public.${table}'::regclass and pg_get_constraintdef(oid) = '${reason.constraint}' and convalidated`), `${table}: ${reason.constraint}`).toBe("1");
+        if (reason.adminFirst) adminFirst(reason.fn);
       } else {
         // unique-key: a unique index (not partial, plain columns) on exactly the columns named, written only by the
         // functions named, reached only from the entry points listed; each named body still says what the reason relies

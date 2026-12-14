@@ -189,6 +189,34 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     state.wipeRequests();
   });
 
+  it("tickets stay bounded: expired ones are removed, and a founder holding 200 gets no more until some are used", async () => {
+    const mine = () => Number(sql(`select count(*) from public.founder_ai_test_tickets where user_id = '${founder.id}'`)[0]![0]);
+    const seed = (n: number, expires: string) => sql(`insert into public.founder_ai_test_tickets (user_id, expires_at) select '${founder.id}', ${expires} from generate_series(1, ${n})`);
+    sql(`delete from public.founder_ai_test_tickets where user_id = '${founder.id}'`);
+    // Expired more than a minute ago: removed by the next call, so they don't count.
+    seed(5, "now() - interval '2 minutes'");
+    seed(199, "now() + interval '60 seconds'");
+    const last = await ticket();
+    expect(last.error).toBeNull();
+    expect(mine()).toBe(200);
+    const over = await ticket();
+    expect(over.error?.message).toContain("founder_test_ticket_limit");
+    expect(mine()).toBe(200);
+    // Using one makes room for exactly one more.
+    expect((await reserveWith(last.data as string, { p_tier: "fast" })).error).toBeNull();
+    expect((await ticket()).error).toBeNull();
+    expect((await ticket()).error?.message).toContain("founder_test_ticket_limit");
+    // Asked for at the same moment, the bound still holds.
+    sql(`delete from public.founder_ai_test_tickets where user_id = '${founder.id}'`);
+    seed(190, "now() + interval '60 seconds'");
+    const burst = await Promise.all(Array.from({ length: 30 }, () => ticket()));
+    expect(burst.filter((r) => !r.error)).toHaveLength(10);
+    expect(burst.filter((r) => r.error?.message.includes("founder_test_ticket_limit"))).toHaveLength(20);
+    expect(mine()).toBe(200);
+    sql(`delete from public.founder_ai_test_tickets where user_id = '${founder.id}'`);
+    state.wipeRequests();
+  });
+
   it("inert without the deployment's ceiling; only the two assistants and their kinds", async () => {
     const before = requestCount();
     expect((await reserve({ p_deployment_ceiling_micros: 0 })).error?.message).toContain("founder_test_inert");
@@ -335,6 +363,12 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     expect((await ticket()).error).toBeNull();
     sqlNoTriggers(`update public.founder_ai_test_approvals set approved_at = now() - interval '2 days', expires_at = now() - interval '1 second' where revoked_at is null and superseded_at is null and approved_by = '${founder.id}'`);
     expect((await ticket()).error?.message).toContain("founder_test_not_approved");
+  });
+
+  it("approvals made at the same moment leave exactly one in force", async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, () => approve(founder.client, 2, 2)));
+    for (const r of results) expect(r.error).toBeNull();
+    expect(sql(`select count(*) from public.founder_ai_test_approvals where approved_by = '${founder.id}' and revoked_at is null and superseded_at is null and expires_at > now()`)).toEqual([["1"]]);
   });
 
   it("requests at the same moment never pass the total cap: 30 at once with $2.00 approved gives exactly 3", async () => {

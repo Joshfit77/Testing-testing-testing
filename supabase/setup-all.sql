@@ -14098,15 +14098,18 @@ revoke execute on function public.activation_on_workout_write() from public, ano
 --    a session verified with an authenticator, aal2). An approval covers only the administrator who made it: nobody
 --    else gets a ticket or a reservation under it. Bounds are checked by the table itself: at most $25.00 in all,
 --    $10.00 a day and 90 days, the daily cap no more than the total and at least the largest single hold ($0.65). A new
---    approval supersedes the previous one; admin_revoke_founder_ai_test stops it at once. Rows are kept: an update may only fill
---    in revocation or supersession once (or clear a deleted account), and deletes are refused.
+--    approval supersedes the previous one; admin_revoke_founder_ai_test stops it at once. Approving and revoking take the
+--    founder testing lock, so at most one approval is ever in force. Rows are kept: an update may only fill in revocation
+--    or supersession once (or clear a deleted account), and deletes are refused. There is no row limit: each row is a
+--    deliberate approval by an administrator with a second factor, quoting its amounts, and is audited.
 -- 2. founder_ai_test_requests: one row per founder test request, money and routing only (no text). The total cap is
 --    lifetime (every row ever made counts, so a new approval never adds money silently); the daily cap counts the rows
 --    made in the current UTC day. Open rows count at their hold, settled rows at what they cost.
 -- 3. founder_ai_test_tickets: single-use, 60-second tickets. The server asks for one with the caller's own session
 --    (founder_ai_test_ticket, which checks the caller from their JWT: signed in, is_admin() with aal2, on the live AI
 --    tester list and not a demo account, and an approval in force), then hands it to reserve_founder_ai_test (service
---    role only), which consumes it. A member can never get a ticket; the founder gets one only for themselves.
+--    role only), which consumes it. A member can never get a ticket (the function checks is_admin() first); the founder
+--    gets one only for themselves. Expired tickets are removed on every call, and a caller holding 200 gets no more.
 -- 4. reserve_founder_ai_test: under one lock, refuses unless the deployment ceiling is above $0.00 and an approval is
 --    in force, takes the hold for the request from founder_ai_test_hold (decided here, not by the server), refuses when
 --    the committed total or today's committed amount plus the hold would pass its cap (the lower of the approval and the
@@ -14370,7 +14373,10 @@ revoke all on function public.founder_ai_test_status() from public, anon;
 grant execute on function public.founder_ai_test_status() to authenticated;
 
 -- A single-use ticket for one founder test reservation, for the caller only. Refused (and nothing written) for anyone
--- who is not eligible, and while no approval the caller made is in force.
+-- who is not an administrator (checked first, here, whatever founder_ai_test_ineligible_reason says), who is not
+-- otherwise eligible, and while no approval the caller made is in force. Rows stay bounded: expired tickets are removed
+-- on every call, and a caller holding 200 tickets (the daily request limit, so more could never all be used) gets no
+-- more until some are used or expire. Only the administrator whose approval is in force gets tickets at all.
 create or replace function public.founder_ai_test_ticket()
 returns uuid
 language plpgsql
@@ -14379,16 +14385,25 @@ set search_path = public
 as $$
 declare
   v_reason text := public.founder_ai_test_ineligible_reason();
+  v_uid uuid := auth.uid();
   v_id uuid;
 begin
+  if not public.is_admin() then
+    raise exception 'founder_test_not_eligible: %', coalesce(v_reason, 'not_admin') using errcode = '42501';
+  end if;
   if v_reason is not null then
     raise exception 'founder_test_not_eligible: %', v_reason using errcode = '42501';
   end if;
-  if not exists (select 1 from public.founder_ai_test_approvals a where a.revoked_at is null and a.superseded_at is null and a.expires_at > now() and a.approved_by = auth.uid()) then
+  if not exists (select 1 from public.founder_ai_test_approvals a where a.revoked_at is null and a.superseded_at is null and a.expires_at > now() and a.approved_by = v_uid) then
     raise exception 'founder_test_not_approved' using errcode = 'P0001';
   end if;
+  -- One caller's tickets are counted and added one call at a time, so a burst can't pass the bound.
+  perform pg_advisory_xact_lock(hashtextextended('founder_ai_test_ticket:' || v_uid::text, 0));
   delete from public.founder_ai_test_tickets t where t.expires_at < now() - interval '1 minute';
-  insert into public.founder_ai_test_tickets (user_id, expires_at) values (auth.uid(), now() + interval '60 seconds') returning id into v_id;
+  if (select count(*) from public.founder_ai_test_tickets t where t.user_id = v_uid) >= 200 then
+    raise exception 'founder_test_ticket_limit' using errcode = 'P0001';
+  end if;
+  insert into public.founder_ai_test_tickets (user_id, expires_at) values (v_uid, now() + interval '60 seconds') returning id into v_id;
   return v_id;
 end;
 $$;
@@ -14628,6 +14643,9 @@ begin
   if not public.is_admin() then
     raise exception 'founder_test_admin_only' using errcode = '42501';
   end if;
+  -- Approvals, revocations and reservations take turns, so two approvals made at the same moment can't both stay in
+  -- force (each supersedes whatever the one before it left in force).
+  perform pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0));
   if p_total_usd is null or p_daily_usd is null or p_expires_on is null then
     raise exception 'founder_test_approval_incomplete' using errcode = '22023';
   end if;
@@ -14667,6 +14685,7 @@ begin
   if not public.is_admin() then
     raise exception 'founder_test_admin_only' using errcode = '42501';
   end if;
+  perform pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0));
   if char_length(v_reason) not between 5 and 500 then
     raise exception 'founder_test_reason' using errcode = '22023';
   end if;

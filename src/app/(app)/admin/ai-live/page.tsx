@@ -70,7 +70,7 @@ export default async function AdminLiveAiPage() {
           </li>
         </ul>
         <p className="mt-2 text-xs text-muted-foreground">
-          Every other limit still applies to the founder: their plan, their AI consent, the monthly allowance, the money budgets, the emergency stop and the rate limits.
+          Every other limit still applies to the founder: their plan, their AI consent, the app-wide money budgets, the emergency stop and the rate limits. The member monthly allowance does not decide for founder tests: the founder caps below do.
         </p>
       </section>
 

@@ -801,8 +801,9 @@ $spec$, false) is not null as ok \gset verify_spec_
 -- ------------------------------------------- Migration 134: founder-only live AI testing with approved spending caps
 -- Approvals and the money-only request ledger: readable by administrators only, never written by a session; tickets
 -- are unreadable; the reservation, release, totals and hold are server-only; the ticket and status functions identify
--- the caller from their JWT; the approve and revoke functions check is_admin() first. The holds and the cap checks are
--- pinned by body lines; the settlement triggers fire only for founder rows.
+-- the caller from their JWT; the ticket, approve and revoke functions check is_admin() first, approving and revoking
+-- take the founder testing lock (one approval in force), and a caller holds at most 200 tickets. The holds and the cap
+-- checks are pinned by body lines; the settlement triggers fire only for founder rows.
 select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
 134 | migration       | 20261214000134
 134 | table           | public.founder_ai_test_approvals
@@ -850,14 +851,16 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 134 | body            | public.founder_ai_test_ineligible_reason() | auth.uid() && public.is_admin() && public.ai_live_testers && raw_app_meta_data ->> 'demo'
 134 | function        | public.founder_ai_test_ticket() | security_definer search_path=public
 134 | no_execute      | public.founder_ai_test_ticket() | public,anon
+134 | guard_first     | public.founder_ai_test_ticket() | if not public.is_admin() then && raise exception
+134 | body_match      | public.founder_ai_test_ticket() | pg_advisory_xact_lock\(hashtextextended\('founder_ai_test_ticket:' && where t\.user_id = v_uid\) >= 200 then\s+raise exception 'founder_test_ticket_limit'
 134 | function        | public.founder_ai_test_status() | security_definer search_path=public
 134 | no_execute      | public.founder_ai_test_status() | public,anon
 134 | function        | public.admin_approve_founder_ai_test(numeric,numeric,date,text) | security_definer search_path=public
 134 | no_execute      | public.admin_approve_founder_ai_test(numeric,numeric,date,text) | public,anon
-134 | guard_first     | public.admin_approve_founder_ai_test(numeric,numeric,date,text) | if not public.is_admin() then && raise exception
+134 | guard_first     | public.admin_approve_founder_ai_test(numeric,numeric,date,text) | if not public.is_admin() then && raise exception && pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0))
 134 | function        | public.admin_revoke_founder_ai_test(text) | security_definer search_path=public
 134 | no_execute      | public.admin_revoke_founder_ai_test(text) | public,anon
-134 | guard_first     | public.admin_revoke_founder_ai_test(text) | if not public.is_admin() then && raise exception
+134 | guard_first     | public.admin_revoke_founder_ai_test(text) | if not public.is_admin() then && raise exception && pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0))
 134 | trigger         | public.ai_usage_events.ai_usage_events_founder_settle | public.founder_ai_test_settle_on_update() && AFTER UPDATE && founder_test
 134 | trigger         | public.ai_usage_events.ai_usage_events_founder_delete | public.founder_ai_test_settle_on_delete() && BEFORE DELETE && founder_test
 $spec$, false) is not null as ok \gset verify_spec_
