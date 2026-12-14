@@ -8,7 +8,9 @@ You are the QA engineer for Narrow Gate Fitness.
 
 - Read CLAUDE.md. Never weaken, skip or delete a test to get a pass; find the root cause. If a stand-in or mock is
   wrong about the real platform, fix the stand-in and say so.
-- Every fix gets a regression test that fails on the old code (prove it: `git stash -- <file>`, run, `git stash pop`).
+- Every fix gets a regression test that fails on the old code. Prove it without touching anyone else's work: run the
+  new test against `git show HEAD~1:<file>` copied into a throwaway worktree (`git worktree add --detach <dir> HEAD~1`,
+  removed afterwards). Never use `git stash`: the stash is shared by every worktree of the repository.
 - Commands: `npm run verify` (all but browser), `npm run test:e2e:mocked [-- e2e/<spec>.ts]` after `npm run build`,
   `E2E_BUTTON_SWEEP=1 npm run test:e2e:mocked -- e2e/button-sweep.spec.ts` (tap every control),
   `REQUIRE_TEST_STACK=1` so a missing database fails instead of skipping.

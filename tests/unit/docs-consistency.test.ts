@@ -68,6 +68,23 @@ describe("maintained documents", () => {
   });
 });
 
+describe("the agent instructions", () => {
+  // The stash is shared by every worktree of a repository, so an agent that stashes can pop or drop another agent's
+  // work. Fail-before proofs use `git show HEAD~1:<file>` or a throwaway worktree instead.
+  const agentFiles = ["CLAUDE.md", ...mdIn(".claude/agents")];
+
+  it("never recommend git stash", () => {
+    expect(agentFiles.length).toBeGreaterThan(1);
+    // A stash command (`git stash -- <file>`, `git stash pop`, ...), as opposed to the rule that forbids it.
+    expect(agentFiles.filter((f) => /git stash\s+(-|pop|push|apply|save|drop|<)/.test(read(f)))).toEqual([]);
+  });
+
+  it("state the worktree isolation rule in CLAUDE.md", () => {
+    expect(read("CLAUDE.md")).toMatch(/\*\*Work in your own worktree\.\*\*/);
+    expect(read(".claude/agents/qa-testing.md")).toContain("git show HEAD~1:<file>");
+  });
+});
+
 describe("the phone checklists", () => {
   it("number each test once, so a result or a reference names one row", () => {
     for (const file of ["docs/production-consolidation/ANDROID_DEVICE_TESTING.md", "docs/production-consolidation/IPHONE_DEVICE_TESTING.md"]) {

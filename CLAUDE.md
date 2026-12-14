@@ -28,6 +28,9 @@ Standing requirements, the founder's decisions, approved designs, known limits a
   journal-sharing permissions, wellness consent); the database enforces them too (migration 089). Never send member
   data to a provider without the matching consent.
 - **Report honestly.** Never claim a device test, a sandbox purchase or a live service call that didn't happen.
+- **Work in your own worktree.** Each agent edits, tests and commits only in its own `git worktree`, and never uses
+  `git stash` (the stash is shared by every worktree); prove a test fails before a fix with `git show HEAD~1:<file>` or
+  a throwaway worktree.
 
 ## Commands
 
