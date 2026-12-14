@@ -177,6 +177,7 @@ are not described here. The fuller public list is `docs/engineering-handoff/KNOW
 | Weekly report | On `main`, the weekly report job reaches only the first 500 eligible members. The fix is on the development branch (10 December 2026) and not yet merged. On both, nothing schedules the job yet, so members get reports on demand only | `docs/engineering-handoff/KNOWN_ISSUES.md` KI-08, KI-09 |
 | Preview | The preview's AI answers are simulated, so it cannot show how the live assistants answer | `docs/PREVIEW.md` |
 | Repository | The repository is public | `docs/engineering-handoff/REPOSITORY_PRIVACY.md` |
+| Database outages | A server-side database read is given up after 8 seconds, and a failed read of the member's profile or of the main data of Home, Nutrition, Progress, Plan, Train and Coach now shows the "try again" page instead of an empty page (or onboarding). **Not yet covered:** secondary sections of those pages and the Faith pages (they can still show as empty during an outage), database functions that only read but are called with POST (no time limit), and sign-in and file storage requests. Measured locally only, against a stand-in database that never answers (about 8.1 s to the "try again" page) | `docs/operations/RELEASE_ROLLBACK_AND_INCIDENTS.md` section 5 |
 
 ---
 

@@ -81,6 +81,35 @@ keep only a short history on lower plans, so download what matters.
 
 Full procedures: BREACH_RESPONSE_RUNBOOK.md (possible breach), ACCOUNT_RECOVERY_RUNBOOK.md (account takeover); index in docs/operations/README.md.
 
+### When the database is slow or not answering
+
+What members see: the "you're still signed in, try again" page (`/try-again`, with the way back to the page they
+asked for), the same page as when the sign-in service can't be reached. A server action (saving something) answers
+with its usual "try again" message instead, and nothing is saved. A member who has finished onboarding is never sent
+back to onboarding because their profile couldn't be read; only an account with no profile row goes there.
+
+How it works (`src/lib/supabase/internal.ts`, `src/lib/supabase/read-error.ts`, `src/server/auth.ts`):
+
+- Every server-side database **read** (GET/HEAD to the REST API) is given up after **8 seconds**, together with any
+  stop signal the caller already set. It is tried once: the library's automatic retries don't repeat a read that ran
+  out of time. A read answered with a 5xx is still retried by the library (up to 3 more times, about 7 seconds in
+  all) before the page gives up.
+- **Writes are never cut short** (POST/PATCH/PUT/DELETE, including database functions called with POST). Stopping the
+  wait doesn't stop the database: the write could still finish, the member would be told it failed and might repeat
+  it. Database functions that only read but are called with POST are therefore not covered either.
+- "Couldn't be read" means no answer, a network error or a 5xx. A 4xx (a query the database refused) keeps its old
+  meaning, so a coding mistake isn't shown to members as an outage.
+- Sign-in (Auth) and file storage requests are not covered by the 8-second limit; Auth has its own outage handling.
+
+In the logs: `scope: "data.unavailable"` (with `where`: page or action, and the first part of the route; never the
+query or the member) at most once every 10 seconds per place, with the number held back since. Many of these at once
+means the database is slow or down: check Supabase → **Reports** and the Supabase status page before rolling back. A
+release can't fix a database that isn't answering.
+
+Pages that turn a failed read into the "try again" page today: Home, Nutrition, Progress, Plan, Train, Coach, and any
+page behind the onboarded-member check (the profile read). Some secondary reads on these pages (and the Faith pages)
+still show an empty section instead; see the known limitation in `docs/decisions/DECISIONS.md`.
+
 ## 6. Contacts to keep in one private place
 
 Supabase project owner login (with its two-step recovery codes), Vercel, GitHub, Apple Developer account holder,
