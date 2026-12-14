@@ -77,3 +77,32 @@ describe("the phone checklists", () => {
     }
   });
 });
+
+describe("the Terms of Service draft for counsel", () => {
+  // Section 12 must describe the faith features and the Bible study AI the way the app has them, so counsel does not
+  // review a description of an app that no longer exists.
+  const terms = read("docs/legal/TERMS_OF_SERVICE_DRAFT.md");
+  const section12 = terms.slice(terms.indexOf("## 12. Faith & Discipline content"), terms.indexOf("## 13. "));
+
+  it("does not call the faith features optional while they are always on", () => {
+    expect(section12.length).toBeGreaterThan(200);
+    const migration = read("supabase/migrations/20261202000103_christian_identity_and_biological_sex.sql");
+    expect(migration).toContain("alter table public.profiles alter column faith_enabled set default true;");
+    expect(migration).toContain("revoke update (faith_enabled) on public.profiles from authenticated;");
+    expect(section12).not.toMatch(/section is \*\*optional\*\*/i);
+    expect(section12).not.toMatch(/turn faith content off/i);
+    expect(section12).toMatch(/part of every account\*\* and cannot be switched off/);
+  });
+
+  it("gives Free members the Biblical AI allowance the code gives them, and keeps the older helper Pro", () => {
+    const config = read("src/lib/biblical-ai/config.ts");
+    const free = config.match(/free: \{ perMinute: \d+, daily: (\d+), monthly: (\d+)/);
+    expect(free, "Free Biblical AI limits in config.ts").not.toBeNull();
+    if (Number(free![1]) > 0) {
+      expect(section12).toMatch(/\*\*Biblical AI\*\* \(Section 12\.1\) has its \*\*own question limits\*\*: the Free plan includes a small daily and monthly allowance/);
+      expect(section12).not.toMatch(/\*\*AI Bible study helper is a Pro feature\*\*/);
+    }
+    expect(read("src/server/services/bible-ai.ts")).toContain('if (!hasFeature(plan, "ai_bible_study")) return { ok: false, code: "not_entitled"');
+    expect(section12).toMatch(/\*\*AI Bible study helper\*\* \("Ask about the Bible", under Faith > Ask\) is a \*\*Pro\*\* feature/);
+  });
+});

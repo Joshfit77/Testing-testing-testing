@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import { sourceFingerprint } from "./src/lib/build-fingerprint";
 import { previewBuildStamp } from "./src/lib/demo/build-stamp";
+import { legalRedirects } from "./src/lib/legal/final-urls";
 import { OFFLINE_BIBLE_CSP, securityHeaders } from "./src/lib/security-headers";
 
 const production = process.env.NODE_ENV === "production";
@@ -37,8 +38,10 @@ const nextConfig: NextConfig = {
     ];
   },
   // The 3D exercise showcase was retired (2026-11-04: exercise demos are 2D only); old links land on the exercise library.
+  // Once the owner publishes final legal documents and sets LEGAL_TERMS_URL / LEGAL_PRIVACY_URL (https), the in-app
+  // drafts redirect there (src/lib/legal/final-urls.ts); with neither set, nothing changes.
   async redirects() {
-    return [{ source: "/train/3d", destination: "/train/exercises", permanent: false }];
+    return [{ source: "/train/3d", destination: "/train/exercises", permanent: false }, ...legalRedirects(process.env)];
   },
   // The hydration fix (scripts/react-hydration-replay-fix.mjs, docs/HYDRATION_418.md) edits React inside
   // node_modules/next, which webpack's build cache treats as unchanging: key the cache to the fix so a cached copy of

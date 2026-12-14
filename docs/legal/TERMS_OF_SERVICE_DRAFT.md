@@ -301,9 +301,13 @@ As between you and us, you may use AI output for your personal, non-commercial p
 
 ## 12. Faith & Discipline content
 
-- The Faith & Discipline section is **optional**. You can use every fitness and nutrition feature without it, and you can turn faith content off.
+- The Faith & Discipline section is **part of every account** and cannot be switched off. Faith content also appears elsewhere in the app, for example the verse of the day on Home. You do not have to use the faith features in order to use the fitness and nutrition features. [OWNER AND ATTORNEY REVIEW: corrected 2026-12-14. An earlier version of this draft said the section was optional and could be turned off; faith features have been always on since migration `20261202000103`, which removed the setting.]
 - Its core features are included in the Free plan: the Bible reader (with reading history, highlights, bookmarks and notes), devotionals, studies, memory verses, the prayer journal, reading journeys, discipline practices, reminders and the 40-day challenge.
-- The **AI Bible study helper is a Pro feature** and counts against the AI allowance in Section 3.3. Like all AI output, its answers can be wrong; check them against Scripture itself.
+- There are two AI features for Bible study, and the plans treat them differently:
+  - The **AI Bible study helper** ("Ask about the Bible", under Faith > Ask) is a **Pro** feature and counts against the AI allowance in Section 3.3.
+  - **Biblical AI** (Section 12.1) has its **own question limits**: the Free plan includes a small daily and monthly allowance, and Pro includes more, plus deep studies and personalized studies.
+  - Like all AI output, answers from either can be wrong; check them against Scripture itself.
+- [OWNER AND ATTORNEY REVIEW: corrected 2026-12-14. An earlier version of this bullet called the Bible study AI a Pro feature only, while Section 12.1 and the code (`src/lib/biblical-ai/config.ts`) give Free members a Biblical AI allowance. Sections 3.1 and 3.3 still say the Free plan includes no AI feature; reconcile them with this section before publication. Both AI assistants are switched off for members today, and whether either is offered at launch is the owner's decision.]
 - Scripture quotations are from the **Berean Standard Bible (BSB)**, which has been dedicated to the public domain. [TO BE CONFIRMED — the BSB's public-domain dedication could not be checked against the publisher's own page during the 2026-11-16 audit (file 05, F-7).]
 - Devotional and reflection content reflects a Christian perspective. It is offered for encouragement, not as pastoral counseling or as a substitute for your church community or a qualified counselor.
 - **Prayer journal entries are private.** Administrator accounts in the app have no access to them. An entry is shared with the AI Coach only if you mark that entry "Share with AI Coach."

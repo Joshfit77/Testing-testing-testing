@@ -111,7 +111,7 @@ approval and `STRIPE_LIVE_APPROVED`. Prices are fixed in code (`APPROVED_PRO_PRI
 
 | Name | Read by | Local | Staging | Production | Kind | Issued by | Rotation |
 |---|---|---|---|---|---|---|---|
-| `LEGAL_TERMS_URL`, `LEGAL_PRIVACY_URL` | `src/server/services/store-billing.ts` | unset | unset (the app shows its marked drafts) | final, counsel-reviewed addresses | Setting | Counsel | — |
+| `LEGAL_TERMS_URL`, `LEGAL_PRIVACY_URL` | `src/server/services/store-billing.ts` (paywall links); `src/lib/legal/final-urls.ts` (from `next.config.ts`, at build: `/legal/terms` and `/legal/privacy` redirect to an https address); `scripts/legal/check-legal-final.mjs` | unset | unset (the app shows its marked drafts) | final, counsel-reviewed addresses | Setting | Counsel | — |
 | `LEGAL_REACCEPT_REQUIRED` | `src/server/legal.ts` | unset | unset | after a material change only | Setting | Counsel | — |
 | `USDA_FDC_API_KEY` | `src/server/env.ts` | opt | opt | opt | Secret (free key, low impact) | USDA FoodData Central sign-up | Regenerate on the USDA site |
 | `OFF_API_BASE_URL` | `src/server/test-overrides.ts` | tests only | unset | unset | Setting | — | — |
@@ -190,6 +190,7 @@ workflow does check is that the target's environment exists with required review
 | `READINESS_TOKEN` | **Secret** | Environments `staging` and `production` (optional) | `deploy-web.yml` (readiness details) | The same value as the deployed app's `READINESS_TOKEN` | Change on the host and here together |
 | `DEPLOY_SITE_URL` | Variable | Environments `staging` and `production` | `deploy-web.yml` | The target site's https address | — |
 | `DEPLOY_HOOK_BRANCH` | Variable | Environments `staging` and `production` | `deploy-web.yml` | The branch the host's deploy hook builds | — |
+| `LEGAL_TERMS_URL`, `LEGAL_PRIVACY_URL` | Variable (optional) | Repository variables | `deploy-web.yml` (check job, production only: the legal-texts check) | Equal to the host's settings of the same names (section 1.5), once counsel-reviewed documents are published | — |
 | `DEPLOY_MEMBER_AI` | Variable (optional) | Environments `staging` and `production` | `deploy-web.yml` (verify step: `off`, `on` or `any`; absent means `off`) | Kept equal to the host's `READINESS_MEMBER_AI`; set to `on` only after the owner opens AI to members | — |
 | `CRON_SECRET` | **Secret** | Environment `billing` | `billing-reconcile.yml` | The deployed app's `CRON_SECRET` | See section 1.4 |
 | `BILLING_RECONCILE_URL` | Variable | Repository variable | `billing-reconcile.yml` (absent: the job is skipped) | The deployed app's https address | — |

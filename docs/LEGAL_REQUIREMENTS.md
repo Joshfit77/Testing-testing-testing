@@ -5,6 +5,9 @@
 - The in-app pages at `/legal/privacy` and `/legal/terms` are **drafts**. Each page says "Placeholder — requires legal review", and search engines are told not to index them.
 - No document here has received legal approval.
 - When the final documents exist, set `LEGAL_TERMS_URL` and `LEGAL_PRIVACY_URL`, or replace the drafts' text and remove the placeholder banner. The App Store paywall then links them without the "drafts" note.
+- With `LEGAL_TERMS_URL` / `LEGAL_PRIVACY_URL` set to an https address, `/legal/terms` and `/legal/privacy` also redirect there (`src/lib/legal/final-urls.ts`, read when the site is built, so the change takes effect with the next deploy).
+- The owner's business facts for the texts (entity, address, contact emails, hosting and email providers, markets) go in one file, `src/lib/legal/owner-facts.json`. Every value is `null` until the owner supplies it.
+- `npm run check:legal-final` (`scripts/legal/check-legal-final.mjs`) lists everything that still makes the texts members see unfinished: bracketed blanks, draft wording and the draft banner, placeholder versions in `src/lib/legal/versions.ts`, and missing owner facts. It fails today, as expected. A production deploy runs it and stops until it passes; staging and the everyday checks do not. Passing it means the placeholders are gone, not that the texts are adequate: that is for counsel.
 
 ## Decisions counsel and the owner need to make first
 
@@ -116,5 +119,6 @@
 
 - [ ] Counsel drafts and approves both documents (and the EULA choice).
 - [ ] Publish them at stable URLs and set `LEGAL_TERMS_URL` / `LEGAL_PRIVACY_URL` (or replace the in-app drafts and remove the placeholder banner).
+- [ ] Supply the owner facts in `src/lib/legal/owner-facts.json`, bump the versions, and run `npm run check:legal-final` until it passes.
 - [ ] Fill in the App Store privacy label and Google Play Data safety form to match.
 - [ ] Add the privacy policy URL (and EULA, if custom) in App Store Connect and Play Console.

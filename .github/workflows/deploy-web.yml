@@ -14,8 +14,8 @@ name: Deploy website (inert until enabled)
 #   1. check   (no secrets, no environment) the request: target, the typed confirmation "deploy-<target>", a
 #              production backup confirmation; the target's GitHub environment must already exist with required
 #              reviewers (production: deployments from main only), so GitHub never creates an unprotected one; the
-#              commit (production: only a commit already on main); then npm ci --ignore-scripts, typecheck and the
-#              unit tests.
+#              commit (production: only a commit already on main); production only: the legal texts are final
+#              (scripts/legal/check-legal-final.mjs); then npm ci --ignore-scripts, typecheck and the unit tests.
 #   2. deploy  (environment = target, so its required reviewers approve first)
 #              a. the environment's protection is checked again, and every required name is checked, BEFORE anything
 #                 changes, so a missing host secret cannot leave the database migrated with no deploy;
@@ -36,6 +36,8 @@ name: Deploy website (inert until enabled)
 #   environment secret     READINESS_TOKEN        optional: the deployed app's READINESS_TOKEN, to print check details
 #   environment variable   DEPLOY_SITE_URL        https:// address of the target site
 #   environment variable   DEPLOY_HOOK_BRANCH     the branch the host's deploy hook builds
+#   repository variables   LEGAL_TERMS_URL, LEGAL_PRIVACY_URL   optional: the published legal documents' addresses,
+#                          equal to the host's settings of the same names (production legal check only)
 on:
   workflow_dispatch:
     inputs:
@@ -156,6 +158,21 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
+
+      # A production deploy publishes the legal pages members accept, so it stops while they are drafts: bracketed
+      # blanks, draft wording or banner, placeholder versions, or owner facts not supplied. Staging serves the drafts as
+      # they are. The check reads files only (no install needed) and judges no wording: that is counsel's.
+      - name: Legal texts are final (production only)
+        env:
+          TARGET: ${{ inputs.target }}
+          LEGAL_TERMS_URL: ${{ vars.LEGAL_TERMS_URL }}
+          LEGAL_PRIVACY_URL: ${{ vars.LEGAL_PRIVACY_URL }}
+        run: |
+          if [ "$TARGET" = "production" ]; then
+            node scripts/legal/check-legal-final.mjs
+          else
+            echo "Staging: the legal texts are not checked (the marked drafts are expected there)."
+          fi
 
       - name: Install dependencies (no install scripts)
         run: npm ci --ignore-scripts --no-audit --no-fund
