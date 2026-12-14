@@ -3631,6 +3631,7 @@ function referenceCounts(text: string): Map<string, number> {
     const blanks: [number, number][] = [];
     // writtenReferences read the same words only where no run of spaces was made one.
     const found: { raw: string; ref: ScriptureRef | null }[] = round === 0 && t === normal ? writtenReferences(text) : findReferences(t);
+    const places = placesOf(t, found.filter((r) => r.ref).map((r) => r.raw), 0, t.length);
     for (const r of found) {
       if (!r.ref) continue;
       const label = formatReference(r.ref);
@@ -3638,7 +3639,7 @@ function referenceCounts(text: string): Map<string, number> {
       // A bare chapter 1 to 3 is a reference only where no numbered book follows ("Revelation 1" is none in "Revelation 1
       // John 3:16"): such a place counts only where findReferences reads it as that reference.
       const bare = /\s[1-3]$/.test(r.raw);
-      for (let i = referenceAt(t, r.raw, 0, t.length); i >= 0; i = referenceAt(t, r.raw, i + r.raw.length, t.length)) {
+      for (let i = referenceAt(t, r.raw, 0, t.length, places); i >= 0; i = referenceAt(t, r.raw, i + r.raw.length, t.length, places)) {
         if (bare && findReferences(t.slice(i, i + r.raw.length + 40))[0]?.raw !== r.raw) continue;
         blanks.push([i, i + r.raw.length]);
         n++;
@@ -3680,15 +3681,52 @@ function runsOn(text: string, at: number): boolean {
  * Where a reference is written in [from, to) of the text, as a whole reference (not part of a longer one); -1 if not.
  * Only the characters next to each place are read (TR-11: the whole text before it was read for each reference).
  */
-function referenceAt(text: string, written: string, from: number, to: number): number {
+function referenceAt(text: string, written: string, from: number, to: number, places?: Places): number {
+  const at = places?.get(written);
+  if (at) {
+    for (let k = lowerBound(at, (i) => i, from); k < at.length && at[k]! + written.length <= to; k++) if (wholeReferenceAt(text, written, at[k]!)) return at[k]!;
+    return -1;
+  }
   for (let i = text.indexOf(written, from); i >= 0 && i + written.length <= to; i = text.indexOf(written, i + 1)) {
-    if (/[\p{L}\p{N}]$/u.test(text.slice(Math.max(0, i - 2), i)) || runsOn(text, i + written.length)) continue;
-    // Phase 5 review of 9f745a0b, TR-6 and WR-6: "John 3:16" is not written in "1 John 3:16" or "First John 3:16" (the
-    // widening repair changed 1 John's reference, and recorded a change to John's it hadn't made).
-    if (/^\p{L}/u.test(written) && BOOK_NUMBER_BEFORE.test(text.slice(Math.max(0, i - 8), i))) continue;
-    return i;
+    if (!wordBefore(text, i) && wholeReferenceAt(text, written, i)) return i;
   }
   return -1;
+}
+/** A letter or digit straight before a place: what is written there is part of a longer word. */
+const wordBefore = (text: string, i: number) => /[\p{L}\p{N}]$/u.test(text.slice(Math.max(0, i - 2), i));
+/** Whether a reference written at a place with no letter or digit straight before it is written there whole. */
+function wholeReferenceAt(text: string, written: string, i: number): boolean {
+  if (runsOn(text, i + written.length)) return false;
+  // Phase 5 review of 9f745a0b, TR-6 and WR-6: "John 3:16" is not written in "1 John 3:16" or "First John 3:16" (the
+  // widening repair changed 1 John's reference, and recorded a change to John's it hadn't made).
+  return !(/^\p{L}/u.test(written) && BOOK_NUMBER_BEFORE.test(text.slice(Math.max(0, i - 8), i)));
+}
+/**
+ * Every place in [from, to) of the text where each of these forms is written with no letter or digit straight before
+ * it, in order, found in one pass: referenceAt reads them there instead of searching the text again for each reference
+ * (TR-11: the places of every reference in a sentence of hundreds were each searched for to its end).
+ */
+type Places = Map<string, number[]>;
+function placesOf(text: string, forms: Iterable<string>, from: number, to: number): Places {
+  const places: Places = new Map();
+  const lengths = new Map<string, number[]>();
+  for (const f of forms) {
+    if (!f || places.has(f)) continue;
+    places.set(f, []);
+    const l = lengths.get(f[0]!);
+    if (!l) lengths.set(f[0]!, [f.length]);
+    else if (!l.includes(f.length)) l.push(f.length);
+  }
+  for (let i = from; i < to; i++) {
+    const l = lengths.get(text[i]!);
+    if (!l) continue;
+    for (const n of l) {
+      if (i + n > to) continue;
+      const at = places.get(text.slice(i, i + n));
+      if (at && !wordBefore(text, i)) at.push(i);
+    }
+  }
+  return places;
 }
 /** A book's number or ordinal straight before a place: "1 ", "II ", "First " (not a verse: "Romans 8:1 John…"). */
 const BOOK_NUMBER_BEFORE = /(?:^|[\s(\[“"‘'—–-])(?:[1-3]|I{1,3}|[1-3](?:st|nd|rd)|first|second|third)\s+$/iu;
@@ -3753,6 +3791,8 @@ let lastTies: {
   mentions: Mention[];
   /** Each quotation's references, once worked out (quoteReferences). */
   own: ({ refs: Written[]; inherited: boolean } | undefined)[];
+  /** tiedTo's index of `refs`, once worked out. */
+  tied?: { free: number[]; of: Map<number, number[]> };
 } | null = null;
 /**
  * The references in a sentence, each with the quotations it belongs to: the one in whose bracket it stands, or the one
@@ -3787,8 +3827,9 @@ function referenceTies(text: string, around: { from: number; to: number }): NonN
     return next < quotes.length && LEADS_INTO_QUOTE.test(text.slice(after, quotes[next]!.start)) ? next : -1;
   };
   const placeOf = new Map<string, number>();
-  const place = (s: string) => placeOf.get(s) ?? placeOf.set(s, referenceAt(text, s, around.from, around.to)).get(s)!;
   const written = writtenReferences(text.slice(around.from, around.to));
+  const places = placesOf(text, written.flatMap((w) => [w.raw, w.label]), around.from, around.to);
+  const place = (s: string) => placeOf.get(s) ?? placeOf.set(s, referenceAt(text, s, around.from, around.to, places)).get(s)!;
   // H-4: the stretches of the sentence that are cross-references in brackets.
   const crossSpans = crossReferenceSpans(text.slice(around.from, around.to)).map((s) => ({ from: s.from + around.from, to: s.to + around.from }));
   const inCross = (i: number) => crossSpans.some((s) => s.from <= i && i < s.to);
@@ -3798,7 +3839,7 @@ function referenceTies(text: string, around: { from: number; to: number }): NonN
     const at = new Set<number>();
     let free = false;
     for (const form of new Set([w.raw, w.label])) {
-      for (let i = referenceAt(text, form, around.from, around.to); i >= 0; i = referenceAt(text, form, i + form.length, around.to)) {
+      for (let i = referenceAt(text, form, around.from, around.to, places); i >= 0; i = referenceAt(text, form, i + form.length, around.to, places)) {
         if (at.has(i)) continue;
         at.add(i);
         const q = lowerBound(quotes, (s) => s.start, i + 1) - 1;
@@ -3868,7 +3909,7 @@ function quoteReferences(text: string, ties: NonNullable<typeof lastTies>, k: nu
     // Phase 5 set 7 round two, H-4: a cross-reference ("(see also …)") is not the quotation's passage.
     const inBracket = bracket ? writtenReferences(sourcePart(bracket[0])) : [];
     if (inBracket.length) return inBracket;
-    return ties.refs.filter((r) => !r.cross && !r.inBracketOf.some((i) => i !== j) && (r.leadsInto < 0 || r.leadsInto === j)).map((r) => r.w);
+    return tiedTo(ties, j);
   };
   if (k < 0) return { refs: direct(k, end), inherited: false };
   // Back along quotations joined to the one before them, with none of their own (each worked out once).
@@ -3889,6 +3930,35 @@ function quoteReferences(text: string, ties: NonNullable<typeof lastTies>, k: nu
   }
   for (const j of chain) ties.own[j] = { refs: found, inherited: found.length > 0 && j !== source };
   return ties.own[k]!;
+}
+
+/**
+ * The sentence's references that can be quotation j's, in order: every one that isn't a cross-reference, stands in no
+ * other quotation's brackets and leads into no other quotation. Each reference is sorted once into those free of every
+ * quotation and those of one quotation only, so a quotation reads its own and the free ones, not every reference in the
+ * sentence (TR-11: a sentence of hundreds of quotations and references was read once for each quotation).
+ */
+function tiedTo(ties: NonNullable<typeof lastTies>, j: number): Written[] {
+  if (!ties.tied) {
+    const tied = { free: [] as number[], of: new Map<number, number[]>() };
+    ties.refs.forEach((r, i) => {
+      if (r.cross) return;
+      // The one quotation it can be of: that of its brackets (all of them the same one), else the one it leads into.
+      const q = r.inBracketOf.length ? r.inBracketOf[0]! : r.leadsInto;
+      if (q < 0) tied.free.push(i);
+      else if (r.inBracketOf.every((b) => b === q) && (r.leadsInto < 0 || r.leadsInto === q)) {
+        const list = tied.of.get(q);
+        if (list) list.push(i);
+        else tied.of.set(q, [i]);
+      }
+    });
+    ties.tied = tied;
+  }
+  const { free } = ties.tied;
+  const own = ties.tied.of.get(j) ?? [];
+  const out: Written[] = [];
+  for (let a = 0, b = 0; a < free.length || b < own.length; ) out.push(ties.refs[b >= own.length || (a < free.length && free[a]! < own[b]!) ? free[a++]! : own[b++]!]!.w);
+  return out;
 }
 
 /** Words of speaking or writing that tie a reference to the quotation after them ("John 3:16 says", "Paul adds that"). */
@@ -4412,9 +4482,14 @@ function quotationHint(span: string, inner: string, near: string[], theirs: bool
   if (theirs) return `${span} is the member's own wording, not the BSB's: don't present it as Scripture; quote the BSB words of a passage given, or take the quotation marks off.`;
   const elsewhere = [...c.passages.entries()].find(([r, t]) => !near.includes(r) && quoteMatches(inner, t));
   if (elsewhere) return `${span} is the BSB wording of ${elsewhere[0]}${near.length ? `, not of ${near.join(", ")}` : ""}: cite ${elsewhere[0]} beside it.`;
-  const verses = near.map(parse).filter((r): r is ScriptureRef => Boolean(r)).flatMap((r) => versesOfRef(r, c.deps, 40));
-  // Phase 5 set 7 round two, P-FA5: an ellipsis that leaves out "not" or "but" is told why.
-  const turned = near.find((r) => ellipsisTurns(inner, passageOf(r, c)));
+  // Each reference's verses are kept for the answer: a sentence's references are read again for each of its quotations.
+  const verses = near.flatMap((r) => kept(c.deps, `hint verses ${r}`, () => {
+    const ref = parse(r);
+    return ref ? versesOfRef(ref, c.deps, 40) : [];
+  }));
+  // Phase 5 set 7 round two, P-FA5: an ellipsis that leaves out "not" or "but" is told why. (Words with no ellipsis
+  // have none that turns a passage: ellipsisTurns reads them in parts.)
+  const turned = partsOf(inner).length > 1 ? near.find((r) => ellipsisTurns(inner, passageOf(r, c))) : undefined;
   const ellipsis = turned ? ` Its ellipsis leaves out words that turn what ${turned} says (such as "not" or "but"): quote those words too, or quote one part only.` : "";
   if (verses.length) {
     const best = verses.reduce((a, v) => (contentOverlap(inner, v.text) > contentOverlap(inner, a.text) ? v : a));
@@ -5108,6 +5183,8 @@ function wordsAround(r: string, c: ProseContext): Set<string> {
   if (!found) lastWords.byRef.set(r, (found = new Set([passageOf(r, c), ...textsAround(r, c.deps)].flatMap((t) => wordsOf(t)))));
   return found;
 }
+/** shortQuoteIn's key for each list of references and tag it is given (its callers never change a list they give). */
+const GRAM_KEYS = new WeakMap<string[], Map<string, string>>();
 /** Round four: the runs for each set of references of the text being checked (a few sets per text; TR-11). */
 let lastGrams: { c: ProseContext; byKey: Map<string, Set<string>> } | null = null;
 /**
@@ -5119,7 +5196,11 @@ let lastGrams: { c: ProseContext; byKey: Map<string, Set<string>> } | null = nul
 function shortQuoteIn(inner: string, refs: string[], c: ProseContext, textsOf: (refs: string[]) => string[], tag = ""): boolean {
   const parts = partsOf(inner);
   if (parts.length !== 1 || parts[0]!.length < 2 || parts[0]!.length > 3) return textsOf(refs).some((t) => quoteMatches(inner, t));
-  const key = `${tag}|${refs.join("|")}`;
+  // The key of a list given again (a sentence's, for each of its quotations) is made once, not joined again each time.
+  let keys = GRAM_KEYS.get(refs);
+  if (!keys) GRAM_KEYS.set(refs, (keys = new Map()));
+  let key = keys.get(tag);
+  if (key === undefined) keys.set(tag, (key = `${tag}|${refs.join("|")}`));
   if (lastGrams?.c !== c || lastGrams.byKey.size > 64) lastGrams = { c, byKey: new Map() };
   let grams = lastGrams.byKey.get(key);
   if (!grams) {
@@ -5174,6 +5255,46 @@ function saidBefore(lead: string): boolean {
   }
   return SAID_BEFORE.test(lead.slice(at));
 }
+/**
+ * The end of the lead of quoted words starting at `start` in a sentence starting at `from`: the lead is the sentence's
+ * text before them, its quotation marks made plain and each quotation in it made "" (that is,
+ * `normalizeQuotes(text.slice(from, start)).replace(/"[^"]*"/g, '""')`), and this is the lead from the start of its
+ * last `words` whitespace-separated words, or the whole lead when it has no more. `plain` is normalizeQuotes of the whole
+ * text, which maps one character to one, and `marks` the places of the double marks in it, in order.
+ *
+ * A pattern read at the end of the lead (`$` with no `m` flag; no `^` and no lookbehind) whose every match starts at a
+ * character that isn't white space and spans at most `words` such words matches the lead exactly when it matches this
+ * end of it: a match runs to the lead's end, so it starts within the last `words` words, and this end starts after
+ * white space (or where the lead starts), so `\b` reads there as it does in the whole lead. Built and read whole, the
+ * lead of each quotation was as long as its sentence before it, made and scanned again for every quotation in the
+ * sentence (TR-11: a sentence of hundreds of short quotations).
+ *
+ * Marks pair in order (each "…" ends at the next mark after its first), so after a place with an even number of marks
+ * before it in the lead, the text is made alone exactly as it is in the whole lead.
+ */
+function leadEnd(plain: string, marks: number[], from: number, start: number, words: number): string {
+  const first = lowerBound(marks, (m) => m, from);
+  for (let span = 256; ; span *= 4) {
+    let at = Math.max(from, start - span);
+    const before = lowerBound(marks, (m) => m, at);
+    if ((before - first) % 2) at = marks[before - 1]!;
+    const piece = plain.slice(at, start).replace(/"[^"]*"/g, '""');
+    let i = piece.length;
+    for (let w = 0; w < words && i > 0; w++) {
+      while (i > 0 && WHITESPACE.test(piece[i - 1]!)) i--;
+      while (i > 0 && !WHITESPACE.test(piece[i - 1]!)) i--;
+    }
+    if (i > 0 || at === from) return piece.slice(i);
+  }
+}
+/**
+ * How many words of a lead (leadEnd) each pattern read at its end needs. LEAD_WORDS: NEGATION_BEFORE spans at most four
+ * words, CONTRAST_BEFORE, TERM_BEFORE and TERM_LEAD three, CALLED_BY_PASSAGE seven ("God's people are also described as
+ * :"), and saidBefore reads the last five. REFERENCE_PREDICATE_WORDS: REFERENCE_PREDICATE spans at most 52 (a book's
+ * name of three words, a reference of three, 40 begun within its 80 characters, and six after them).
+ */
+const LEAD_WORDS = 8;
+const REFERENCE_PREDICATE_WORDS = 64;
 function saidJustAround(text: string, start: number, end: number, around: { from: number; to: number }): boolean {
   const lead = normalizeQuotes(text.slice(Math.max(around.from, start - 120), start)).replace(/"[^"]*"/g, '""');
   return SAID_BEFORE.test(lead) || SAID_AFTER.test(normalizeQuotes(text.slice(end, Math.min(around.to, end + 120))));
@@ -5256,6 +5377,13 @@ function checkShortQuotations(text: string, c: ProseContext): string {
   // The teacher check's reading of the sentence last looked at (teacherFlags), worked out once however many quotations
   // it holds.
   const flags = { from: -1, to: -1, flagged: false };
+  // The text with its quotation marks made plain, and where its double marks are, made once for the leads (leadEnd).
+  const plain = normalizeQuotes(text);
+  const marks: number[] = [];
+  for (let i = plain.indexOf('"'); i >= 0; i = plain.indexOf('"', i + 1)) marks.push(i);
+  // The references written in the sentence last looked at, worked out once however many quotations it holds: as
+  // written, as a set, and once each (TR-11).
+  let inThisSentence = { from: -1, to: -1, refs: [] as string[], set: new Set<string>(), once: [] as string[] };
   for (const { start, end } of shortQuotedSpansAt(text)) {
     if (start < at) continue;
     const inner = text.slice(start + 1, end - 1);
@@ -5304,14 +5432,20 @@ function checkShortQuotations(text: string, c: ProseContext): string {
         continue;
       }
     }
-    const inSentence = referencesIn(text.slice(around.from, around.to));
+    if (inThisSentence.from !== around.from || inThisSentence.to !== around.to) {
+      const refs = referencesIn(text.slice(around.from, around.to));
+      inThisSentence = { from: around.from, to: around.to, refs, set: new Set(refs), once: [...new Set(refs)] };
+    }
+    const inSentence = inThisSentence.refs;
     const written = [...new Set(ownReferences(text, start, end, around).map((w) => w.label))];
     // Round four, H-4: with none of their own, the reference of a quotation they are joined to.
     const joined = written.length || cited.length ? [] : joinedReferences(text, end, around.to);
     let near = written.length ? written : joined.length ? joined : c.ownReference ? [c.ownReference] : [];
     const textsOf = (refs: string[]) => refs.flatMap((r) => [passageOf(r, c), ...textsAround(r, c.deps)]);
-    // The exact words of any passage named in the sentence, or of the one a note is about, pass.
-    if (shortQuoteIn(inner, [...new Set([...inSentence, ...near, ...(c.ownReference ? [c.ownReference] : [])])], c, textsOf)) continue;
+    // The exact words of any passage named in the sentence, or of the one a note is about, pass. (The same list for
+    // every quotation of the sentence when theirs are all named in it, so shortQuoteIn reads them once.)
+    const extra = [...near, ...(c.ownReference ? [c.ownReference] : [])];
+    if (shortQuoteIn(inner, extra.every((r) => inThisSentence.set.has(r)) ? inThisSentence.once : [...new Set([...inSentence, ...extra])], c, textsOf)) continue;
     // Round four, H-4: with no passage named for them, words a speaker of Scripture is said to say ('Jesus rose and
     // spoke: "Peace, be still."') are read against the passages given that share a word with them, and fail when they
     // are none's wording; they kept their marks unchecked. Their marks never come off here (`unnamed`): words named
@@ -5335,14 +5469,17 @@ function checkShortQuotations(text: string, c: ProseContext): string {
     if (c.question && ` ${normalizeWords(c.question)} `.includes(` ${normalizeWords(inner)} `)) continue;
     // Words the sentence says are not the passage's keep their marks ("calls him 'this son of yours' rather than 'my
     // brother'", "Paul does not say 'whoever is unworthy'"; Phase 5 replay: without them the sentence read wrongly).
-    const lead = normalizeQuotes(text.slice(around.from, start)).replace(/"[^"]*"/g, '""');
+    // Only the end of the lead that the patterns read (leadEnd).
+    const lead = leadEnd(plain, marks, around.from, start, LEAD_WORDS);
+    let longLead: string | undefined;
+    const referencePredicate = () => REFERENCE_PREDICATE.test((longLead ??= leadEnd(plain, marks, around.from, start, REFERENCE_PREDICATE_WORDS)));
     if (NEGATION_BEFORE.test(lead) || CONTRAST_BEFORE.test(lead)) continue;
     // Phase 5 review of 9f745a0b, WR-21: so do words named as a term ("the term '…'"), and words the sentence says
     // aren't in the passage after them ('The words "eternal security" do not appear in John 10:28').
-    if (TERM_BEFORE.test(lead) || WORDS_DENIED_AFTER.test(normalizeQuotes(text.slice(end, around.to)))) continue;
-    const texts = textsOf(near);
-    const inPassage = new Set(texts.flatMap((t) => wordsOf(t)));
-    const shares = contentWords(inner).some((w) => inPassage.has(w));
+    if (TERM_BEFORE.test(lead) || WORDS_DENIED_AFTER.test(plain.slice(end, around.to))) continue;
+    // The words of the texts of the passages near them (textsOf) are those of each passage and the verses within two of
+    // it (wordsAround, kept for the text being checked; they were gathered afresh for every quotation).
+    const shares = contentWords(inner).some((w) => near.some((r) => wordsAround(r, c).has(w)));
     // Phase 5 review of 9f745a0b, FA-8: a teacher's words keep their marks for the teacher check, which removes their
     // sentence ('Andy Stanley says "grace changes everything" (Ephesians 2:8)' was left with the words unmarked).
     if (flags.from !== around.from || flags.to !== around.to) {
@@ -5364,7 +5501,7 @@ function checkShortQuotations(text: string, c: ProseContext): string {
     if (!shares) {
       // ("We are called '…'" with a passage named is the passage calling us that, not a term.)
       const term = (saidBefore(lead) && !CALLED_BY_PASSAGE.test(lead)) || TERM_LEAD.test(lead);
-      if (offeredShort(text, start, end, around) || (!term && (cited.length || referenceAfter(text, end, around) || REFERENCE_PREDICATE.test(lead)) && !plainlyDenied(text, start, end, around))) fail(near);
+      if (offeredShort(text, start, end, around) || (!term && (cited.length || referenceAfter(text, end, around) || referencePredicate()) && !plainlyDenied(text, start, end, around))) fail(near);
       continue;
     }
     // Phase 5 set 7 round two, P-G4b: words the sentence credits to a person ("Pastor Elan Varga's phrase '…'", "as X
@@ -5389,13 +5526,13 @@ function checkShortQuotations(text: string, c: ProseContext): string {
     // offers ('Jesus told the storm, "Peace, be still."', Mark 4:39 given) fail as not the wording of the passages given
     // that share a word with them. They kept their marks unchecked.
     if (unnamed) {
-      if ((offeredShort(text, start, end, around) || referenceAfter(text, end, around) || REFERENCE_PREDICATE.test(lead)) && !plainlyDenied(text, start, end, around)) fail(near);
+      if ((offeredShort(text, start, end, around) || referenceAfter(text, end, around) || referencePredicate()) && !plainlyDenied(text, start, end, around)) fail(near);
       continue;
     }
     // Round six: the marks come off only through the one guard (marksVerdict), as in checkQuotations: words a speaker,
     // Scripture or a reference offers ('As Jesus told the waves, "Peace, be still" (Mark 4:39).', '"God's masterpiece"
     // (Ephesians 2:10)') fail as not the passage's wording. They lost their marks with no failure.
-    if (marksVerdict(text, start, end, around, inner, c, [...c.passages.values(), ...texts], offeredShort(text, start, end, around) || REFERENCE_PREDICATE.test(lead)) !== "off") {
+    if (marksVerdict(text, start, end, around, inner, c, [...c.passages.values(), ...textsOf(near)], offeredShort(text, start, end, around) || referencePredicate()) !== "off") {
       fail(near);
       continue;
     }
