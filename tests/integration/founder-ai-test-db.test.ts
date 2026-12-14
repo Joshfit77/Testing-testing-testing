@@ -60,7 +60,7 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
   const requestCount = () => Number(sql(`select count(*) from public.founder_ai_test_requests`)[0]![0]);
 
   beforeAll(async () => {
-    state = founderTestState();
+    state = founderTestState(() => users.map((u) => u.id));
     restores.push(await snapshotAiBudgets());
     const created = await Promise.all(
       ["fat-founder", "fat-free", "fat-pro", "fat-tester", "fat-aal1", "fat-unlisted", "fat-expired", "fat-demo-admin", "fat-sample"].map((l) => createTestUser(l)),
