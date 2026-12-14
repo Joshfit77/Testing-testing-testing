@@ -1485,13 +1485,14 @@ export async function withAiRequest<T>(
   /**
    * `downgradeReason`: why the larger model asked for was not used (null when it was, or was not asked for).
    * `source`: what answers this request (answererFor): "simulated" when the demo's script does.
+   * `founderHoldMicros`: on the founder pathway, what the request holds (it must not spend more); null otherwise.
    */
   /**
    * `failure`, on a result: the value is still returned, but the request ended without what was asked for (Biblical AI:
    * no usable answer, so the passages-only fallback is shown; a study with no plan): closed as that failure (migration
    * 114) instead of counted.
    */
-  run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null; source: AnswerSource }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null; failure?: FailureKind | null }>,
+  run: (ctx: { client: Anthropic; model: string; tier: ModelTier; downgradeReason: DowngradeReason | null; source: AnswerSource; founderHoldMicros: number | null }) => Promise<{ value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null; failure?: FailureKind | null }>,
 ): Promise<T> {
   // Consent first: a member who hasn't allowed AI use is told so, and their request doesn't count against the rate limit.
   const { data: consent } = await params.supabase.from("profiles").select("ai_data_consent_at").eq("id", params.userId).maybeSingle();
@@ -1527,7 +1528,7 @@ export async function withAiRequest<T>(
   const startedAt = Date.now();
   let result: { value: T; inputTokens: number; outputTokens: number; costMicros?: number; usage?: ProviderUsage | null; failure?: FailureKind | null };
   try {
-    result = await run({ client: answerer.client, model, tier: reservation.tier, downgradeReason: reservation.downgradeReason, source: answerer.source });
+    result = await run({ client: answerer.client, model, tier: reservation.tier, downgradeReason: reservation.downgradeReason, source: answerer.source, founderHoldMicros: reservation.founderRequestId ? reservation.founderHeldMicros : null });
   } catch (err) {
     const cutOff = err instanceof Anthropic.APIConnectionTimeoutError || err instanceof Anthropic.APIUserAbortError;
     // The provider answered (and billed), but the SDK couldn't read the structured output it sent back.

@@ -172,6 +172,14 @@ describe.skipIf(!available)("founder live AI testing through the app", async () 
     expect(readout).toMatchObject({ source: "stand_in", totalCapMicros: 2_000_000, dayCapMicros: 1_000_000 });
   });
 
+  it("a founder request is told its hold, the most it may spend (a Biblical study's request loop stops there)", async () => {
+    const hold = await withAiRequest({ supabase: svc, userId: founder.id, plan: "pro", kind: "bible_study", tier: "fast", assistant: "biblical", session: founder.client }, async ({ client, model, founderHoldMicros }) => {
+      const r = await client.messages.create({ model, max_tokens: 50, messages: [{ role: "user", content: "A 7-day study on hope" }] });
+      return { value: founderHoldMicros, inputTokens: r.usage.input_tokens, outputTokens: r.usage.output_tokens };
+    });
+    expect(hold).toBe(30_000);
+  });
+
   it("a provider failure on the founder pathway is settled at what was billed, and a crisis message keeps its guidance", async () => {
     answer = () => ({ status: 500, errorType: "api_error", message: "stand-in failure" });
     try {

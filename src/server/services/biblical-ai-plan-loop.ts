@@ -3,7 +3,7 @@ import { answerEveryToolCall, toolUsesOf } from "@/lib/ai/tool-results";
 import { callToolMessage, toolCallParams } from "@/lib/biblical-ai/model-params";
 import { PLAN_TOOL } from "@/lib/biblical-ai/prompt";
 import { rawPlanSchema, type RawPlan, type StudyPlan } from "@/lib/biblical-ai/study-plan";
-import { costMicros, tokenUsage } from "@/lib/domain/ai-economics";
+import { costMicros, priceFor, roundOutputBudget, tokenUsage } from "@/lib/domain/ai-economics";
 import { sendOnce } from "@/server/services/provider-deadline";
 
 /**
@@ -37,7 +37,16 @@ export interface PlanLoopOptions {
   checkProse: (plan: StudyPlan) => { plan: StudyPlan; failures: string[] };
   /** Called with each request's cost as soon as it is known, so a later failure doesn't lose what was billed. */
   onCost?: (costMicros: number) => void;
+  /**
+   * The most the study's requests may spend, in micro-USD (a founder test's hold, less what was spent before the loop;
+   * members' studies have none). A later attempt is sent only with the output room the rest can pay for, and not at
+   * all when that is less than the first attempt's room (it would be cut off again): the study then has no plan.
+   */
+  ceilingMicros?: number;
 }
+
+/** Input tokens a request is expected to add on top of what the previous one sent (the corrective or retry message). */
+const RETRY_INPUT_MARGIN = 500;
 
 export interface PlanLoopResult {
   plan: StudyPlan | null;
@@ -62,7 +71,16 @@ export async function runPlanLoop(o: PlanLoopOptions): Promise<PlanLoopResult> {
   const call = toolCallParams(o.model, PLAN_TOOL.name);
   const messages = [...o.messages];
   let maxTokens = o.maxTokens;
+  // What the previous request sent, so the next one's input can be priced before it is sent (with a ceiling).
+  let lastInputTokens = 0;
   for (let attempt = 1; attempt <= o.maxAttempts; attempt++) {
+    if (o.ceilingMicros !== undefined && attempt > 1) {
+      // Priced as cache writes (the dearest input), so the estimate is never low.
+      const expectedInputMicros = (lastInputTokens + RETRY_INPUT_MARGIN) * priceFor(o.model).cacheWrite;
+      const budget = roundOutputBudget({ model: o.model, ceilingMicros: o.ceilingMicros, spentMicros: r.costMicros, expectedInputMicros, maxTokens, minTokens: Math.min(maxTokens, o.maxTokens) });
+      if (budget.finalRound) break;
+      maxTokens = budget.maxTokens;
+    }
     const msg = await sendOnce(o.timeoutMs, o.signal, (options) =>
       o.client.messages.create(
         { model: o.model, max_tokens: maxTokens, system: [{ type: "text", text: o.system, cache_control: { type: "ephemeral" } }], tools: [PLAN_TOOL as unknown as Anthropic.Tool], tool_choice: call.tool_choice, ...(call.thinking ? { thinking: call.thinking } : {}), messages },
@@ -70,6 +88,8 @@ export async function runPlanLoop(o: PlanLoopOptions): Promise<PlanLoopResult> {
       ),
     );
     const cost = costMicros(o.model, tokenUsage(msg.usage));
+    // A correction carries the reply it answers; a retry from the start doesn't (it adds nothing).
+    lastInputTokens = (msg.usage.input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0) + (msg.usage.cache_read_input_tokens ?? 0) + (msg.stop_reason === "max_tokens" ? 0 : (msg.usage.output_tokens ?? 0));
     r.attempts++;
     r.inputTokens += msg.usage.input_tokens;
     r.outputTokens += msg.usage.output_tokens;

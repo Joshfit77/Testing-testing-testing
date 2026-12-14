@@ -1114,7 +1114,7 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   let deferredByCheck = false;
   try {
     let spent = 0;
-    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal, assistant: "biblical", session: input.session ?? null }, async ({ client, model }) => {
+    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal, assistant: "biblical", session: input.session ?? null }, async ({ client, model, founderHoldMicros }) => {
       modelUsed = model;
       usageId = await reserveQuestion(input.userId, pre.limits);
       let inputTokens = 0;
@@ -1180,6 +1180,8 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
             cost += c;
             spent = cost;
           },
+          // A founder test may not spend more than it holds (what the safety check spent counts first); members: none.
+          ...(founderHoldMicros !== null ? { ceilingMicros: Math.max(0, founderHoldMicros - cost) } : {}),
         });
       } catch (err) {
         if (err instanceof PlanRefusedError) throw new AiError("provider", "refused", undefined, cost, "refused");

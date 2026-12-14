@@ -256,6 +256,23 @@ describe("the study-plan request loop", () => {
     expect(r.stopReasons).toEqual(["max_tokens", "tool_use"]);
   });
 
+  it("with a ceiling (a founder test's hold), a later attempt is sent only with room it can afford, and not at all without enough", async () => {
+    // Each stand-in reply costs 1,000 input and 200 output tokens on the everyday model: 200 micro-USD.
+    const ample = strictClient([{ stop: "max_tokens" }, { calls: [PLAN] }]);
+    await runPlanLoop({ ...opts, client: ample.client, model: "claude-haiku-5-5", ceilingMicros: 1_000_000 });
+    expect(ample.sent.map((s) => s.max_tokens)).toEqual([4000, 6400]);
+    // Room for about 6,225 output tokens after the first attempt and the retry's input: the retry gets that much.
+    const tight = strictClient([{ stop: "max_tokens" }, { calls: [PLAN] }]);
+    await runPlanLoop({ ...opts, client: tight.client, model: "claude-haiku-5-5", ceilingMicros: 3_500 });
+    expect(tight.sent.map((s) => s.max_tokens)).toEqual([4000, 6225]);
+    // Not even the first attempt's room left: the retry is not sent, and no plan is made.
+    const spent = strictClient([{ stop: "max_tokens" }, { calls: [PLAN] }]);
+    const r = await runPlanLoop({ ...opts, client: spent.client, model: "claude-haiku-5-5", ceilingMicros: 2_000 });
+    expect(spent.sent).toHaveLength(1);
+    expect(r.plan).toBeNull();
+    expect(r.costMicros).toBeLessThanOrEqual(2_000);
+  });
+
   it("on the last attempt, a plan whose readings pass is kept with its prose cleaned; prose failures before that are corrected", async () => {
     let prose = 0;
     const { client, sent } = strictClient([{ calls: [PLAN] }, { calls: [PLAN] }]);
