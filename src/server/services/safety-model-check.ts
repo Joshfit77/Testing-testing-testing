@@ -48,15 +48,27 @@ export function observeSafetyChecks(fn: (e: SafetyCheckOutcomeEvent) => void): (
 /** The outcome of a check that threw: a time-out, a provider status, a lost connection, or the member's cancel. */
 export function safetyCheckOutcomeOf(err: unknown, cancelled: boolean): SafetyCheckOutcome {
   if (cancelled) return "cancelled";
-  if (err instanceof Anthropic.APIConnectionTimeoutError) return "timed_out";
-  if (err instanceof Anthropic.APIError && typeof err.status === "number") return `failed:${err.status}`;
+  // Reading the outcome must never throw: it runs where the check fails open, so an error here would stop the
+  // answer. Each error class is checked only when the provider library defines it.
+  if (isInstance(err, Anthropic.APIConnectionTimeoutError)) return "timed_out";
+  if (isInstance(err, Anthropic.APIError) && typeof (err as { status?: unknown }).status === "number") {
+    return `failed:${(err as { status: number }).status}`;
+  }
   return "failed:connection";
+}
+
+function isInstance(err: unknown, cls: unknown): boolean {
+  return typeof cls === "function" && err instanceof (cls as abstract new (...args: never[]) => unknown);
 }
 
 function report(e: SafetyCheckOutcomeEvent) {
   // Counts and names only (src/server/log.ts drops anything that names a crisis): the rate of time-outs and failures
-  // can be read from the logs of any run or of production at no extra spend.
-  logInfo("ai.safety_model_check.outcome", { assistant: e.assistant, outcome: e.outcome, ms: e.ms });
+  // can be read from the logs of any run or of production at no extra spend. Recording never changes the check.
+  try {
+    logInfo("ai.safety_model_check.outcome", { assistant: e.assistant, outcome: e.outcome, ms: e.ms });
+  } catch {
+    /* logging never changes the check */
+  }
   for (const fn of observers) {
     try {
       fn(e);

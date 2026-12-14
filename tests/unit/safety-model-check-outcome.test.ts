@@ -92,3 +92,21 @@ describe("the safety check's outcome", () => {
     expect(seen).toEqual([]);
   });
 });
+
+describe("reading the outcome never throws (it runs where the check fails open)", () => {
+  it("a provider library without the time-out or status error classes gives failed:connection, not an exception", () => {
+    const lib = Anthropic as unknown as Record<string, unknown>;
+    const saved = { timeout: lib.APIConnectionTimeoutError, api: lib.APIError };
+    try {
+      lib.APIConnectionTimeoutError = undefined;
+      expect(() => safetyCheckOutcomeOf(new Error("timeout"), false)).not.toThrow();
+      expect(safetyCheckOutcomeOf(new Error("timeout"), false)).toBe("failed:connection");
+      lib.APIError = undefined;
+      expect(safetyCheckOutcomeOf(new Error("timeout"), false)).toBe("failed:connection");
+      expect(safetyCheckOutcomeOf(new Error("timeout"), true)).toBe("cancelled");
+    } finally {
+      lib.APIConnectionTimeoutError = saved.timeout;
+      lib.APIError = saved.api;
+    }
+  });
+});
