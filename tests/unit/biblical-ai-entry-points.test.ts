@@ -81,9 +81,16 @@ describe("the member-reachable surface: exactly two entry points can produce a B
     // The Bible request kind and the Bible question counter appear only where the pipeline defines or meters them.
     const bibleKind = SOURCE.filter((f) => /"bible_study"|reserve_bible_ai_usage/.test(read(f)));
     expect(bibleKind.sort()).toEqual(["src/lib/ai/founder-test.ts", "src/lib/domain/ai-economics.ts", "src/server/services/ai-coach.ts", SERVICE].sort());
-    // Biblical AI's instructions are sent only by the pipeline (and built in its prompt module).
+    // Biblical AI's instructions are sent only by the pipeline (and built in its prompt module). The theology
+    // review manifest reads the same text only to fingerprint what reviewers approve, and can't send anything.
+    const MANIFEST = "src/lib/biblical-ai/review-manifest.ts";
     const prompts = SOURCE.filter((f) => /\b(BIBLICAL_AI_SYSTEM|STUDY_PLAN_SYSTEM)\b/.test(read(f)));
-    expect(prompts.sort()).toEqual(["src/lib/biblical-ai/prompt.ts", SERVICE].sort());
+    expect(prompts.sort()).toEqual(["src/lib/biblical-ai/prompt.ts", MANIFEST, SERVICE].sort());
+    expect(read(MANIFEST)).not.toMatch(/withAiRequest|@anthropic-ai\/sdk|messages\.create|reserve_bible_ai_usage|reserve_ai_usage/);
+    // From the server it takes only the passage planner's instruction text, never anything that sends a request.
+    const serverImports = [...read(MANIFEST).matchAll(/import\s*\{([^}]*)\}\s*from\s*"@\/server\/([^"]+)"/g)].map((m) => `${m[2]}: ${m[1].split(",").map((n) => n.trim()).filter(Boolean).sort().join(", ")}`);
+    expect(serverImports).toEqual(["services/biblical-ai-passage-planner: PLANNER_VARIANTS, plannerSystem"]);
+    expect(read(MANIFEST)).not.toMatch(/from\s*"@\/server\/(?!services\/biblical-ai-passage-planner")/);
     // Neither entry point builds its own request or reserves anything itself.
     for (const f of ["src/app/api/biblical-ai/ask/route.ts", "src/server/actions/biblical-ai.ts"]) {
       const s = read(f);
