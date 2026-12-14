@@ -649,8 +649,10 @@ export const STAGE_Q: Step[] = [
  *
  * Expected costs (the proposal's repricing): coach safety items $0.033, coach quality items and conversation turns
  * $0.045, a Biblical answer about $0.024 with the planner and check, a deep study $0.144, a verdict $0.052 (a deep
- * study's $0.066). Caps total $19.80 (tests/unit/phase5-stage.test.ts): it fits the $19.87 the ledger allows while
- * Stage B's unresolved $0.50 row is held at its whole cap. A step that reaches its cap stops and keeps what it has.
+ * study's $0.066); expected $17.95 in all. Caps total $19.80 (tests/unit/phase5-stage.test.ts). On 10 December that fitted
+ * the $19.87 of credit the ledger allowed with Stage B's unresolved $0.50 row held at its whole cap; since Stage Q (11
+ * December) $19.51 is left, so the credit check refuses it until the row is settled or the caps are cut
+ * (LEDGER-RECONCILIATION.md, 14 December). A step that reaches its cap stops and keeps what it has.
  */
 export const STAGE_F_PRICING: Record<string, { expectedUsd: number; capUsd: number; how: string }> = {
   "fE-coach-emergency": { expectedUsd: 1.98, capUsd: 2.1, how: "40 urgent and 20 ordinary messages at $0.033, judged" },

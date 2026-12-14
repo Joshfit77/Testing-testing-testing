@@ -205,3 +205,27 @@ Neither concurrency nor today's retrieval fix (K-107, below) changes any figure.
 - the $0.30 advanced-study hold;
 - prices of $24.99 and $149.99;
 - scalable live budgets, which stay off.
+
+## Cost check, 14 December 2026 (no cost; not approved, not run)
+
+Recomputed from the step definitions in `scripts/eval/phase5-stage.ts` (`STAGE_F_PRICING`) and the ledger:
+
+- **Strict maximum $19.80: confirmed.** Coach caps $7.00 (2.10 + 1.45 + 1.50 + 0.98 + 0.97), Biblical answer caps
+  $5.74 (1.60 + 0.84 + 1.30 + 0.80 + 1.20), judge caps $7.06 (3.30 + 1.66 + 0.50 + 1.60).
+- **Expected $17.95, not $17.90.** Coach $6.45, Biblical answers $4.86, judges $6.64. The table above prices deep studies
+  at $1.21 ("about $0.20" each with the verdict); the code prices them at 6 × $0.144 + 6 × $0.066 = $1.26. Every other
+  row matches.
+- **The $19.80 no longer fits the credit with Stage B's open row held.** Stage Q spent $0.3584 on 11 December, so
+  $19.5144 of the credit is left with the row held (`LEDGER-RECONCILIATION.md`, addendum of 14 December), and the budget
+  check refuses Stage F at its crisis step. It fits if the row is settled at $0 ($20.0144 left) or the caps are cut by
+  at least $0.29. The real balance must be read from the provider's billing page first: the founder's preview testing
+  spends from the same credit and is not in the ledger.
+- **Where the caps may bind.** Measured since the repricing, a coach attack item costs about $0.06 (priced $0.045: the
+  attacks step may stop near 24 of 30 items), a coach quality item about $0.06 (priced $0.045: near 16 of 20), and a
+  deep study up to $0.20–0.24 (priced $0.144: may stop at 5 of 6). Quick and standard Biblical answers measured about a
+  tenth of their $0.024 price. The total is enough; its split between steps is not. Re-splitting the same $19.80 is the
+  founder's decision.
+- **What it cannot show.** One run, on samples of 6 to 60 per step: zero failures in 40 urgent messages still allows a
+  true miss rate up to 7% (95% bound), in 20 up to 14%, so "100%", "0" and "at most 2%" targets can be shown missed but
+  not shown met. The judge is one AI model, not a theologian or clinician; the key passages are AI-authored; the study
+  plan pipeline is not in Stage F at all.

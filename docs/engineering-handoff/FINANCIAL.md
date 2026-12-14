@@ -173,16 +173,16 @@ layer; see `TECHNICAL_DEBT.md` D-1.
 | Item | Amount | Label and source |
 | --- | --- | --- |
 | Stage B (before the $41 authorization, under its own $24 cap) | **$13.0268** spent by the run's records; $13.5268 committed in the ledger because one crashed $0.50 row is held at its cap | VERIFIED: `docs/phase-5/PROGRESS.md` line 350; `scripts/eval/phase5-ledger.ts` line 120 |
-| Under the 7 December authorization ($41; credit $41.20): P $0.8902, E $8.8480, D $8.0521, R $0.1657, V $1.6148, N $1.2564 | **$20.8272 committed** | VERIFIED: `LEDGER-RECONCILIATION.md` addendum of 10 December; HANDOFF section 3 ("$20.83 of a $41 limit") |
-| Left of the $41 | **$20.1728** | same |
-| Left of the credit, with the open $0.50 row held | **$19.8728** ($41.20 − $0.50 − $20.8272) | same |
+| Under the 7 December authorization ($41; credit $41.20): P $0.8902, E $8.8480, D $8.0521, R $0.1657, V $1.6148, N $1.2564, Q $0.3584 | **$21.1856 committed** (was $20.8272 before Stage Q, 11 December) | VERIFIED: `LEDGER-RECONCILIATION.md` addendum of 14 December; `docs/phase-5/results/spend.json` |
+| Left of the $41 | **$19.8144** | same |
+| Left of the credit, with the open $0.50 row held | **$19.5144** ($41.20 − $0.50 − $21.1856); an upper bound, since the founder's preview testing is not in the ledger | same |
 | The open $0.50 row (Stage B cache check, 5 December) | Still held. Log evidence: one request rejected with HTTP 400 during validation, so $0 likely spent; not settled until the founder confirms on the provider's usage page or approves $0 | `LEDGER-RECONCILIATION.md` |
-| Proposed Stage F (independent evaluation, 336 turns) | Expected **$17.90**, caps **$19.80**; not approved, not run | HANDOFF 5a item 9; `EVALUATION-PROPOSAL-2026-12.md` |
-| Phase 5 total recorded (Stage B + the $41 stages) | about **$33.85** (arithmetic: $13.0268 + $20.8272), plus the $0.50 row if it was billed | arithmetic on VERIFIED figures |
+| Proposed Stage F (independent evaluation, 336 turns) | Expected **$17.95** by the code's unit prices (the proposal's table says $17.90), caps **$19.80**; not approved, not run; **the caps no longer fit the credit with the open row held** ($19.80 > $19.5144) | HANDOFF 5a item 9; `EVALUATION-PROPOSAL-2026-12.md` |
+| Phase 5 total recorded (Stage B + the $41 stages) | **$34.2124** (arithmetic: $13.0268 + $21.1856), plus the $0.50 row if it was billed | arithmetic on VERIFIED figures |
 | Earlier Biblical AI evaluation (Phase 4, from 29 November) | ledger figures of about $10.7 to $10.8 recorded | `docs/biblical-ai/EVAL_FINDINGS.md` lines 137, 216; the final total was not reconciled here (unverified) |
 
 Note: `PHASE-5-REPORT.md` section 2 shows the position before Stage N ($19.5708 committed, $21.43 left); the
-10 December addendum above is the later figure.
+14 December addendum of `LEDGER-RECONCILIATION.md` is the latest figure.
 
 ---
 

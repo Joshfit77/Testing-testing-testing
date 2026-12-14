@@ -82,3 +82,29 @@ still holds the open row against the credit (tests/unit/stage-f.test.ts).
 To settle the row, the founder can read the Anthropic Console usage page for the evaluation key (5 December 2026,
 03:45 to 03:55 UTC) and say what it shows, or approve settling it at $0 on the log evidence. Either is recorded in a
 reviewed code change, never by editing the results.
+
+## Addendum, 14 December 2026: after Stage Q, Stage F's caps no longer fit the credit
+
+**Today's ledger** (`phase5-stage.ts --budget-check F --if-approved` and `phase5-budget.ts`, both read only; nothing
+sent): Stage Q spent **$0.3584** on 11 December, so the stages under the 7 December authorization have committed
+**$21.1856** (P $0.8902, E $8.8480, D $8.0521, R $0.1657, V $1.6148, N $1.2564, Q $0.3584). All 49 ledger rows add to
+$34.2124 spent (Stage B $13.0268 of it, before the authorization).
+
+| | Arithmetic | Left |
+| --- | --- | --- |
+| Of the $41 authorization | $41 − $21.1856 | **$19.8144** |
+| Of the $41.20 credit, the open $0.50 row held (what the ledger enforces) | $41.20 − $0.50 − $21.1856 | **$19.5144** |
+| Of the credit, if the open row is settled at $0 | $41.20 − $21.1856 | **$20.0144** |
+
+**Stage F (caps $19.80) is refused by the credit check today**: the budget check stops at the crisis step
+(`fC-biblical-crisis`, $1.20) with "$40.70 available after the open row; $39.7856 committed+planned". The section
+"Before Stage F" above was right on 10 December ($19.80 against $19.8728) and is kept as written; Stage Q has since used
+that margin. Against the $41 alone Stage F still fits, by $0.0144.
+
+To run Stage F as priced, one of these is needed, each the founder's decision: settle the open row at $0 from the
+provider's usage page (or on the log evidence above), which leaves $20.0144; cut Stage F's caps by at least $0.29; or add
+credit and raise the authorization. Nothing was changed here: the row is still held, the caps are unchanged.
+
+**The real balance is not in this repository.** The $41.20 is the figure given on 7 December. The founder's own
+live testing in the private preview spends from the same credit (`docs/engineering-handoff/FINANCIAL.md`) and is not
+in the ledger, so $19.5144 is an upper bound until the provider's billing page is read.
