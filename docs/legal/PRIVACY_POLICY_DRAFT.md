@@ -1,6 +1,6 @@
 # Narrow Gate Fitness — Privacy Policy (DRAFT)
 
-Version: [DRAFT 2026-10-26; factual descriptions revised 2026-11-16; deletion and retention facts revised 2026-11-17]
+Version: [DRAFT 2026-10-26; factual descriptions revised 2026-11-16; deletion and retention facts revised 2026-11-17; outside services and journal sharing revised 2026-12-14]
 Effective date: [EFFECTIVE DATE — set when published] · Last updated: [DATE]
 
 > **DRAFT FOR ATTORNEY REVIEW — NOT LEGAL ADVICE AND NOT IN FORCE.** This draft was prepared from a read-only review of the code on branch `claude/free-pro-membership` (2026-10-26) for review by a qualified privacy attorney. It does not state or imply that the service complies with any law. Retention periods are marked **[OWNER TO DECIDE]**; none has been decided. Verify every factual statement against the shipped build before publishing. Remove this box and all bracketed notes before publication.
@@ -10,6 +10,8 @@ Effective date: [EFFECTIVE DATE — set when published] · Last updated: [DATE]
 > **Revision note, 2026-11-17.** Sections 2.4, 7 and 8 (deletion and retention) were checked against the code and a test of account deletion on the local database (`tests/integration/account-deletion-closure.test.ts`; record in `docs/launch-readiness/03_ACCOUNT_DELETION_CLOSURE.md`). Factual corrections only; no legal wording was approved, and unknown periods are marked [OWNER DECISION] or [TO BE CONFIRMED WITH PROVIDER].
 >
 > **Revision note, 2026-12-13.** Facts brought in line with the code: faith features are part of every account (migration 103), so the opt-in wording is removed and the attorney note on religious data is revised; the database enforces wellness consent for recovery check-ins (migration 089); the approved map-background provider (OpenFreeMap) is named; the export's "records held about you" section and the iPhone privacy-manifest declarations are described. Factual corrections only; no legal wording was approved and no attorney has reviewed it.
+>
+> **Revision note, 2026-12-14.** Facts brought in line with the code: the outside services a member's device contacts are listed in Section 6 (Cloudflare Turnstile, the map providers named from their settings, and websites an administrator links exercise pictures from), and a journal entry can reach Biblical AI when the member sends it with a question, without the AI Coach's per-entry mark (the short version, Sections 4, 5.4 and 11 now say so). Every wording added is marked **[OWNER AND ATTORNEY REVIEW]**. Factual corrections only; no legal wording was approved and no attorney has reviewed it. `docs/LEGAL_REQUIREMENTS.md`, the older inventory, is superseded by this draft.
 
 ---
 
@@ -27,7 +29,7 @@ This Privacy Policy explains how [LEGAL ENTITY NAME] ("**we**," "**us**") collec
 - We do **not** share it for targeted advertising. The app contains no advertising software and no third-party analytics or crash-reporting software. We keep a small record of our own of workout events (Section 2.4).
 - Health data from Apple Health or Health Connect is never used for advertising and never sold.
 - We send data to our AI provider **only after you allow it**. Data imported from Apple Health or Health Connect is sent to the AI provider only if you also turn on a **separate setting that is off by default** (Section 5.3).
-- Body Scan photos, progress photos, GPS routes and unshared prayer-journal entries are **never** sent to AI. No prayer-journal entry is sent at all unless you first turn on the separate "Share prayer journal entries with the AI Coach" permission in Profile.
+- Body Scan photos, progress photos and GPS routes are **never** sent to AI. No prayer-journal entry is sent to AI unless you first turn on the separate journal permission in Profile ("Share prayer journal entries with the AI Coach"). With it on, an entry is sent only when you mark it "Share with AI Coach", or when you send that one entry to Biblical AI together with a question (Section 16A). [OWNER AND ATTORNEY REVIEW: the Biblical AI path added 2026-12-14.]
 - Other members cannot see any of your information. The Friends feature is switched off (Section 16).
 - You can export or delete your data in the app at any time.
 
@@ -135,7 +137,7 @@ Several categories we handle are treated as "sensitive" under various U.S. state
 | Sharing data with AI | **AI consent** card listing the categories, before any data is sent | Profile → Privacy & data (turns AI features off) |
 | Sharing Apple Health / Health Connect data with AI | A **separate setting, off by default**: "Share Apple Health / Health Connect data with the AI Coach" (Section 5.3) | Turn the setting off in Profile → Privacy & data |
 | Coaching memory | **Separate memory consent**; memory must be switched on | Turn memory off; delete memories |
-| Faith content and prayer-journal entries | Faith features are part of every account and cannot be switched off (migration `20261202000103_christian_identity_and_biological_sex.sql`). No faith data is collected until you choose to write or do something there (a journal entry, a note, a reading, a question). An entry goes to AI only if you first turn on the separate journal permission in Profile (off by default) and then mark that entry "Share with AI Coach" (off by default); the database refuses a shared entry without that permission | Turn the journal permission off (this makes every entry private again); delete entries, notes and highlights; delete your account |
+| Faith content and prayer-journal entries | Faith features are part of every account and cannot be switched off (migration `20261202000103_christian_identity_and_biological_sex.sql`). No faith data is collected until you choose to write or do something there (a journal entry, a note, a reading, a question). An entry goes to AI only if you first turn on the separate journal permission in Profile (off by default) and allow AI data sharing, and then either mark that entry "Share with AI Coach" (off by default) or send that one entry to Biblical AI with a question (up to 2,000 characters of it, shown to you before you send it; no mark is needed); the database refuses a shared entry without that permission. [OWNER AND ATTORNEY REVIEW: the Biblical AI path added 2026-12-14] | Turn the journal permission off (this makes every entry private again); delete entries, notes and highlights; delete your account |
 | Workouts, food diary, bodyweight, measurements, typed-in steps, supplements, allergies | No separate consent step: you choose to enter them | Delete the entries or your account |
 
 **How consents are recorded.** Each consent above is one timestamp on your profile. Withdrawing it erases the timestamp. The app keeps no history of earlier consents and no copy of the wording you were shown for these consents. (The Terms, Privacy Policy, risk acknowledgment and auto-renewal acceptances are recorded separately, with version and text fingerprint: Section 2.1.)
@@ -190,7 +192,7 @@ No code path sends any of the following to the AI provider:
 
 - your email address or display name;
 - progress photos and Body Scan photos;
-- prayer-journal entries you have not marked for sharing; Bible notes and highlights;
+- prayer-journal entries, unless the journal permission is on and you marked the entry "Share with AI Coach" or sent it to Biblical AI with a question (Section 16A) [OWNER AND ATTORNEY REVIEW: wording revised 2026-12-14]; Bible notes and highlights;
 - GPS routes;
 - body measurements (tape measurements and body-fat percentage);
 - free-text sleep and recovery notes;
@@ -219,9 +221,12 @@ We share personal information only with the service providers and processors bel
 | **Stripe** | Email address, account ID, plan and price. Stripe collects your payment details directly from your browser | Website payments |
 | **RevenueCat** | Account ID (used as the RevenueCat user ID); App Store / Google Play purchase records. Our code does not send RevenueCat your email | In-app subscription status |
 | **Apple / Google** | Purchase and payment information (handled by the store). Health data stays on your device's health platform until the app reads it | In-app purchases; health platforms |
-| **Open Food Facts** | The barcode you scan, and the text of a product search in the scanner and comparison tools. Requests are made from our server, not your device, and do not include your identity. Product photos are loaded by your device directly from Open Food Facts' servers, which therefore see your IP address | Product lookups and product photos |
+| **Open Food Facts** | The barcode you scan, and the text of a product search in the scanner and comparison tools. Requests are made from our server, not your device, and do not include your identity. Product photos are loaded by your device directly from Open Food Facts' servers (`openfoodfacts.org`), which therefore see your IP address | Product lookups and product photos |
 | **USDA FoodData Central** | Food search text (up to 80 characters), requested from our server, **only if live USDA search is switched on**. Otherwise food search uses a copy of USDA data built into the app and nothing is sent. [OWNER TO CONFIRM: whether `USDA_FDC_API_KEY` is set in production] | Food search |
-| **YouTube (no-cookie player) / Vimeo** | Your IP address and browser details, only if an exercise page has an embedded third-party video and you open it | Playing a video that one of our administrators linked |
+| **YouTube (no-cookie player, `youtube-nocookie.com`) / Vimeo (`player.vimeo.com`)** | Your IP address and browser details, when a website exercise page shows an embedded video from them (the player loads as the page shows it). In the phone app the video is a link that opens in the phone's browser instead | Playing a video that one of our administrators linked |
+| **Cloudflare Turnstile** (`challenges.cloudflare.com`), only while the bot check is switched on (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`, with CAPTCHA protection in our authentication provider) | Your IP address and browser and device details, collected by Cloudflare's check in your browser on the sign-up, sign-in and email-request forms; Supabase receives the check's result | Telling people from automated sign-ups and sign-ins. [OWNER AND ATTORNEY REVIEW: added 2026-12-14; confirm whether it is switched on in production and Cloudflare's terms for Turnstile data] |
+| **The map-background provider**: OpenFreeMap (`tiles.openfreemap.org`), the approved provider, or whichever host `NEXT_PUBLIC_MAP_STYLE_URL` names; and the raster tile host `NEXT_PUBLIC_MAP_TILE_URL` names, if that older setting is used | Your IP address, browser or app details and the map area on screen (Section 2.2), only while the setting is switched on | Showing a map behind a route. [OWNER AND ATTORNEY REVIEW: added 2026-12-14; the in-app page names the provider from the setting, and any provider other than OpenFreeMap must be named here before it is switched on] |
+| **Websites our administrators link exercise pictures from** | Your IP address and browser details, when your device shows such a picture (most exercise pictures are stored with our database provider instead) | Showing an exercise picture. [OWNER AND ATTORNEY REVIEW: added 2026-12-14; the alternative is to store every exercise picture with our database provider, so no other site is contacted] |
 | Professional advisers, authorities, successors | As needed | Legal advice; legal compliance; a merger or sale (with notice to you) |
 
 **Other members receive nothing today.** Section 16 describes what would be shared if the Friends feature is switched on.
@@ -335,7 +340,7 @@ Our safeguards include:
 - password re-entry for account deletion;
 - rate limits on sign-in, export, deletion and other actions;
 - a required email confirmation at sign-up and a minimum password length of 8;
-- no access for administrator accounts in the app to members' journals, photos, health records, food logs, location or AI conversations.
+- no access for administrator accounts in the app to members' journals, photos, health records, food logs, location or AI conversations, except the copy of a Biblical AI question and answer that a member reports as inaccurate, which our team reviews (Section 16A). [OWNER AND ATTORNEY REVIEW: exception added 2026-12-14.]
 
 **What administrators can see in the app:** a subscriptions screen showing display name, plan, status and dates, with look-up of an account by email; totals of workout usage events; and their own audit log. People with direct access to our database provider's console or the server's service key can technically reach all stored data; who holds that access is [OWNER TO CONFIRM — who holds administrator, service-role and database-console access in production].
 

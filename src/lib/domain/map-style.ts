@@ -55,3 +55,13 @@ export function mapStyleFromEnv(
 ): MapStyleConfig | null {
   return parseMapStyleUrl(env.NEXT_PUBLIC_MAP_STYLE_URL);
 }
+
+/**
+ * The map background's provider as the privacy texts name it: the approved provider's name while the setting points at
+ * it, or while the background is off (it is the provider that would be switched on); otherwise the configured host, so
+ * pointing the setting at another provider changes the name members are shown with it.
+ */
+export function mapBackgroundProviderName(style: MapStyleConfig | null = mapStyleFromEnv()): string {
+  if (!style || style.origin === APPROVED_MAP_PROVIDER.origin) return APPROVED_MAP_PROVIDER.name;
+  return new URL(style.origin).hostname;
+}

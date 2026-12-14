@@ -1,5 +1,12 @@
 # What the final Privacy Policy and Terms must cover
 
+> **Superseded (14 December 2026).** This inventory was compiled on 2026-10-22 and is out of date (for example, it still
+> lists sex as male, female or not specified, and it does not cover Biblical AI, Cloudflare Turnstile, embedded videos,
+> the separate AI permissions, always-on faith features or the export's records held about the member). Counsel should
+> draft from `docs/legal/PRIVACY_POLICY_DRAFT.md` and `docs/legal/TERMS_OF_SERVICE_DRAFT.md`, which are kept in step
+> with the code, and the open questions in `docs/legal/REMAINING_INFORMATION_NEEDED.md`. This file is kept as a record
+> and is no longer updated.
+
 **This is not legal advice and not a policy.** It is a factual inventory of what the app does, compiled from the code on 2026-10-22 and corrected on 2026-10-25 (GPS runs, Apple Health sleep data, Body Scan and meal photos had been added since), for the owner's lawyer to write the final documents from. The verified data-flow inventory is in `docs/launch-audit/SECURITY_PRIVACY.md`.
 
 - The in-app pages at `/legal/privacy` and `/legal/terms` are **drafts**. Each page says "Placeholder — requires legal review", and search engines are told not to index them.

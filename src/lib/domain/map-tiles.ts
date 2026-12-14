@@ -33,6 +33,16 @@ export function tileConfigFromEnv(
   return { url, attribution, maxZoom: Number.isFinite(maxZoom) ? Math.min(22, Math.max(0, Math.floor(maxZoom))) : 19 };
 }
 
+/** The host the raster map tiles come from when they are switched on (named in the privacy texts), or null when off. */
+export function tileProviderHost(config: TileConfig | null = tileConfigFromEnv()): string | null {
+  if (!config) return null;
+  try {
+    return new URL(config.url.replace(/\{[xyz]\}/g, "0")).hostname || null;
+  } catch {
+    return null;
+  }
+}
+
 export function isTileTemplate(url: string): boolean {
   return /^https:\/\/[^\s"'<>]+$/.test(url) && url.includes("{z}") && url.includes("{x}") && url.includes("{y}");
 }

@@ -59,8 +59,8 @@ select pg_catalog.set_config('verify.results', pg_catalog.current_setting('verif
                 case when coalesce(passed, false) then '' else coalesce(detail, '') end), '' order by check_name), ''), false) is not null as ok
 from (
   select 'migrations applied' as check_name,
-         (select count(*) from supabase_migrations.schema_migrations) >= 123 as passed,
-         (select count(*)::text || ' applied; expected at least 123 (through 134)' from supabase_migrations.schema_migrations) as detail
+         (select count(*) from supabase_migrations.schema_migrations) >= 124 as passed,
+         (select count(*)::text || ' applied; expected at least 124 (through 135)' from supabase_migrations.schema_migrations) as detail
   union all
   select 'row-level security on every public table',
          not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and not c.relrowsecurity),
@@ -875,16 +875,23 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 134 | trigger         | public.ai_usage_events.ai_usage_events_founder_delete | public.founder_ai_test_settle_on_delete() && BEFORE DELETE && founder_test
 $spec$, false) is not null as ok \gset verify_spec_
 
+-- -------------------------------------------------------- Migration 135: privacy draft version (outside services)
+-- Data only: one row in legal_document_versions, which this script does not read (tests/unit/legal-versions-db.test.ts
+-- checks the migration against the app's current version). Only the migration record is checked here.
+select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
+135 | migration       | 20261214000135
+$spec$, false) is not null as ok \gset verify_spec_
+
 -- ---------------------------------------------------------------------------------------------------------------------
--- PLACEHOLDER: migration 135 (and later) go here, one block each, in the same form:
+-- PLACEHOLDER: migration 136 (and later) go here, one block each, in the same form:
 --
---   -- ------------------------------------------------------------------------- Migration 135: <what it does>
+--   -- ------------------------------------------------------------------------- Migration 136: <what it does>
 --   select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
---   135 | migration       | 2026MMDD000135
---   135 | column          | public.<table>.<column> | <type> not null
---   135 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
---   135 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
---   135 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
+--   136 | migration       | 2026MMDD000136
+--   136 | column          | public.<table>.<column> | <type> not null
+--   136 | function        | public.<fn>(<argtypes>) | security_definer search_path=public
+--   136 | no_execute      | public.<fn>(<argtypes>) | public,anon,authenticated
+--   136 | guard_first     | public.<admin fn>(<argtypes>) | if v_actor is null or not public.is_admin() then && raise exception
 --   $spec$, false) is not null as ok \gset verify_spec_
 --
 -- A new pg_cron job goes in the pg_cron block below, and a new member-facing AI switch in the member AI block.

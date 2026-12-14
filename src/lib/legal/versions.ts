@@ -16,7 +16,10 @@ export const LEGAL_PAGES = {
   // 2026-12-13: the draft page was brought up to date with what the app does (still marked a draft, not in force).
   // Re-acceptance stays off (LEGAL_REACCEPT_REQUIRED): members who accepted the earlier draft are not asked again, as
   // with every placeholder change so far; the owner switches it on when final, counsel-reviewed texts are published.
-  privacy: { version: "2026-12-13-placeholder", sha256: "4a449da5488d07291525d706525f1c5dcefd2c7097ddc097d5d7e9ae8ac8ce6c", path: "src/app/legal/privacy/page.tsx" },
+  // 2026-12-14: the draft names every outside service a member's device contacts (Cloudflare Turnstile, YouTube and
+  // Vimeo, Open Food Facts photos, linked exercise pictures, the map providers from their settings) and the email
+  // provider, and says a journal entry can be sent to Biblical AI with a question. Still a draft; re-acceptance stays off.
+  privacy: { version: "2026-12-14-placeholder", sha256: "a8ceaef965a7ee619a0c99ab9d58985836a53b08c6a6eecd6132923dea4e3577", path: "src/app/legal/privacy/page.tsx" },
 } as const satisfies Record<"terms" | "privacy", { version: string; sha256: string; path: string }>;
 
 /** Shown above the sign-up boxes and accepted with its own unticked box. */

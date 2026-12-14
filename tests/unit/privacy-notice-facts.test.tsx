@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "@testing-library/react";
 import PrivacyPage from "@/app/legal/privacy/page";
+import { APPROVED_MAP_PROVIDER } from "@/lib/domain/map-style";
+import { contentSecurityPolicy } from "@/lib/security-headers";
 
 /**
  * The in-app privacy page and the privacy-policy draft are drafts for counsel, but the facts in them must match the
@@ -85,3 +87,112 @@ describe("privacy-policy draft matches the code", () => {
     expect(draft).toMatch(/records_about_you/);
   });
 });
+
+/**
+ * Every outside place the Content-Security-Policy lets a member's device connect to, load a picture from or show in a
+ * frame must be named in the privacy texts: a host added to the policy without a disclosure fails here. A host source
+ * is matched by the provider name the texts use for it; the configurable map hosts by the name the page derives from
+ * their settings; "https:" (any site, kept while administrators can link exercise pictures from other sites) by the
+ * disclosure of those pictures.
+ */
+describe("every outside host the Content-Security-Policy allows is named in the privacy texts", () => {
+  const STYLE = "https://maps.example.org/styles/dark.json";
+  const TILES = "https://tiles.example.net/{z}/{x}/{y}.png";
+  /** The provider names the texts use, by host. A host not listed here fails the test until it is disclosed and added. */
+  const NAMES: [RegExp, string[]][] = [
+    [/^(\*\.|[a-z0-9-]+\.)?supabase\.co$/, ["Supabase"]],
+    [/^(\*\.)?openfoodfacts\.org$/, ["Open Food Facts", "openfoodfacts.org"]],
+    [/^www\.youtube-nocookie\.com$/, ["YouTube", "youtube-nocookie.com"]],
+    [/^player\.vimeo\.com$/, ["Vimeo"]],
+    [/^challenges\.cloudflare\.com$/, ["Cloudflare Turnstile"]],
+  ];
+
+  /** The hosts of the connect-src, img-src and frame-src sources, and whether "https:" (any site) is among them. */
+  function outsideSources(csp: string): { hosts: string[]; anyHttps: boolean } {
+    const hosts = new Set<string>();
+    let anyHttps = false;
+    for (const directive of csp.split(";").map((d) => d.trim().split(/\s+/))) {
+      if (!["connect-src", "img-src", "frame-src"].includes(directive[0]!)) continue;
+      for (const source of directive.slice(1)) {
+        if (source === "https:") anyHttps = true;
+        else if (/^(https|wss):\/\//.test(source)) hosts.add(source.replace(/^(https|wss):\/\//, ""));
+      }
+    }
+    return { hosts: [...hosts], anyHttps };
+  }
+
+  function namesFor(host: string, configured: Record<string, string[]>): string[] | null {
+    if (configured[host]) return configured[host]!;
+    return NAMES.find(([re]) => re.test(host))?.[1] ?? null;
+  }
+
+  function undisclosed(text: string, csp: string, configured: Record<string, string[]>): string[] {
+    const { hosts, anyHttps } = outsideSources(csp);
+    expect(hosts.length).toBeGreaterThan(4);
+    const missing = hosts.filter((h) => {
+      const names = namesFor(h, configured);
+      return !names || names.some((n) => !text.includes(n));
+    });
+    if (anyHttps && !/websites our (team|administrators) links? exercise pictures from/i.test(text)) missing.push("https: (exercise pictures linked from other websites)");
+    return missing;
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("on the in-app page, with every optional host switched on, the map providers named from their settings", () => {
+    vi.stubEnv("NEXT_PUBLIC_MAP_STYLE_URL", STYLE);
+    vi.stubEnv("NEXT_PUBLIC_MAP_TILE_URL", TILES);
+    vi.stubEnv("NEXT_PUBLIC_MAP_TILE_ATTRIBUTION", "Example Tiles");
+    const csp = contentSecurityPolicy({ supabaseUrl: "https://abcd.supabase.co", production: true, https: true, nonce: "n", captcha: true, mapStyleUrl: STYLE, mapTileUrl: TILES });
+    const text = pageText();
+    expect(undisclosed(text, csp, { "maps.example.org": ["maps.example.org"], "tiles.example.net": ["tiles.example.net"] })).toEqual([]);
+    // The configured provider is the one named, not the approved provider's name.
+    expect(text).not.toMatch(/OpenFreeMap/);
+  });
+
+  it("on the in-app page, with the approved map provider", () => {
+    vi.stubEnv("NEXT_PUBLIC_MAP_STYLE_URL", APPROVED_MAP_PROVIDER.styleUrl);
+    const csp = contentSecurityPolicy({ supabaseUrl: "https://abcd.supabase.co", production: true, https: true, nonce: "n", captcha: true, mapStyleUrl: APPROVED_MAP_PROVIDER.styleUrl, mapTileUrl: null });
+    expect(undisclosed(pageText(), csp, { [new URL(APPROVED_MAP_PROVIDER.origin).host]: [APPROVED_MAP_PROVIDER.name] })).toEqual([]);
+  });
+
+  it("in the counsel draft, which names the map providers and the settings that switch them on", () => {
+    const csp = contentSecurityPolicy({ supabaseUrl: "https://abcd.supabase.co", production: true, https: true, nonce: "n", captcha: true, mapStyleUrl: APPROVED_MAP_PROVIDER.styleUrl, mapTileUrl: TILES });
+    const text = draft.replace(/\s+/g, " ");
+    expect(undisclosed(text, csp, { [new URL(APPROVED_MAP_PROVIDER.origin).host]: [APPROVED_MAP_PROVIDER.name, "NEXT_PUBLIC_MAP_STYLE_URL"], "tiles.example.net": ["NEXT_PUBLIC_MAP_TILE_URL"] })).toEqual([]);
+    expect(text).toMatch(/Websites our administrators link exercise pictures from/);
+  });
+
+  it("names the account-email path on the in-app page", () => {
+    expect(pageText()).toMatch(/password-reset emails go to your email address through our authentication provider \(Supabase\)/);
+  });
+});
+
+describe("journal entries reaching Biblical AI", () => {
+  // A member can send one journal entry to Biblical AI with a question (src/app/(app)/faith/biblical-ai/page.tsx,
+  // share=journal:<id>), which needs the journal permission and AI data sharing but no per-entry mark.
+  const code = readFileSync(join(root, "src/app/(app)/faith/biblical-ai/page.tsx"), "utf8");
+
+  it("is how the code works", () => {
+    expect(code).toMatch(/share\?\.startsWith\("journal:"\)/);
+    expect(code).toMatch(/journalSharingAllowed\(/);
+    expect(code).toMatch(/slice\(0, 2000\)/);
+  });
+
+  it("is said on the in-app page, not only the AI Coach's per-entry mark", () => {
+    const text = pageText();
+    expect(text).toMatch(/send one entry to Biblical AI together with a question/i);
+    expect(text).toMatch(/needs no mark on the entry/i);
+    expect(text).not.toMatch(/An entry is sent to the AI Coach only if you first turn on the separate journal permission in Profile \(off by default\) and then mark/);
+  });
+
+  it("is said in the counsel draft, which no longer says unmarked entries are never sent", () => {
+    const text = draft.replace(/\s+/g, " ");
+    expect(text).not.toMatch(/unshared prayer-journal entries are \*\*never\*\* sent to AI/);
+    expect(text).not.toMatch(/prayer-journal entries you have not marked for sharing;/);
+    expect(text).toMatch(/send that one entry to Biblical AI together with a question/);
+  });
+});
+

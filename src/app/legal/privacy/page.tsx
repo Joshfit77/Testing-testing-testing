@@ -1,14 +1,22 @@
-import { APPROVED_MAP_PROVIDER } from "@/lib/domain/map-style";
+import { mapBackgroundProviderName } from "@/lib/domain/map-style";
+import { tileProviderHost } from "@/lib/domain/map-tiles";
+import { ownerFactText } from "@/lib/legal/owner-facts";
 
 export const metadata = { title: "Privacy Policy (Draft)" };
 
 /**
- * Draft for counsel. The facts below are taken from the code (docs/LEGAL_REQUIREMENTS.md and
- * docs/launch-audit/SECURITY_PRIVACY.md list where each one comes from); the bracketed parts are for counsel to
- * complete. Keep this page in step with docs/legal/PRIVACY_POLICY_DRAFT.md, ios/App/App/PrivacyInfo.xcprivacy and the
- * App Store privacy answers; tests/unit/privacy-notice-facts.test.tsx checks the facts most likely to drift.
+ * Draft for counsel. The facts below are taken from the code; docs/legal/PRIVACY_POLICY_DRAFT.md (the counsel draft)
+ * says where each one comes from, and the older inventory docs/LEGAL_REQUIREMENTS.md is superseded by it. The bracketed
+ * parts are for counsel to complete. Keep this page in step with that draft, ios/App/App/PrivacyInfo.xcprivacy and the
+ * App Store privacy answers; tests/unit/privacy-notice-facts.test.tsx checks the facts most likely to drift, including
+ * that every outside host the Content-Security-Policy lets a member's device reach is named here.
+ *
+ * The map providers are named from their settings (NEXT_PUBLIC_MAP_STYLE_URL, NEXT_PUBLIC_MAP_TILE_URL) and the email
+ * provider from the owner's facts, so the text follows the configuration it describes.
  */
 export default function PrivacyPage() {
+  const mapProvider = mapBackgroundProviderName();
+  const tileHost = tileProviderHost();
   return (
     <>
       <h1>Privacy Policy</h1>
@@ -30,11 +38,19 @@ export default function PrivacyPage() {
           time.
         </li>
         <li>
-          Map background (only if we switch it on): the run map can show a street-map background from {APPROVED_MAP_PROVIDER.name}. When it is on, your
-          device asks {APPROVED_MAP_PROVIDER.name} for the map pictures (tiles) of the area on your screen, so {APPROVED_MAP_PROVIDER.name} receives your
-          IP address and the map area you are looking at, which can show roughly where you ran. It is not sent your route or your account details: your
-          route is drawn by the app on top of the map.
-          When the background is off, no map service is contacted. [Counsel and owner to confirm before it is switched on for members.]
+          Map background (only if we switch it on): the run map can show a street-map background from {mapProvider}. When it is on, your device asks{" "}
+          {mapProvider} for the map pictures (tiles) of the area on your screen, so {mapProvider} receives your IP address and the map area you are
+          looking at, which can show roughly where you ran. It is not sent your route or your account details: your route is drawn by the app on top of
+          the map.
+          {tileHost && (
+            <>
+              {" "}
+              The route map also shows map pictures from {tileHost} whenever it is shown, so {tileHost} receives the same: your IP address and the map
+              area on your screen.
+            </>
+          )}{" "}
+          {tileHost ? "No other map service is contacted." : "When the background is off, no map service is contacted."} [Counsel and owner to confirm
+          before it is switched on for members.]
         </li>
         <li>
           Apple Health / Health Connect data, only if you connect it and only the types you allow: daily steps, sleep records (time in bed, time asleep,
@@ -55,8 +71,11 @@ export default function PrivacyPage() {
         <li>
           Faith content: faith features are part of every account. What we hold is what you choose to write or do there — prayer-journal entries, Bible
           reading history, highlights, bookmarks and notes, memory verses, study and devotional progress, and faith goals and reminders. Journal entries are
-          stored on our database provider and readable only by you (our administrators have no access path to them). An entry is sent to the AI Coach only
-          if you first turn on the separate journal permission in Profile (off by default) and then mark that entry &ldquo;Share with AI Coach&rdquo;.
+          stored on our database provider and readable only by you (our administrators have no access path to them). No entry is sent to AI unless you
+          first turn on the separate journal permission in Profile (off by default) and allow AI data sharing. With both on, an entry reaches our AI
+          provider in two ways only: the AI Coach can read an entry you mark &ldquo;Share with AI Coach&rdquo;, and you can send one entry to Biblical AI
+          together with a question (up to 2,000 characters of it, shown to you before you send it; this needs no mark on the entry). [OWNER AND ATTORNEY
+          REVIEW: journal entries reaching Biblical AI, added 2026-12-14.]
         </li>
         <li>
           AI features, each only after you allow AI data sharing: AI Coach conversations, coaching memories you choose to keep (only while memory is on),
@@ -66,7 +85,21 @@ export default function PrivacyPage() {
           your religious beliefs or health matters. If you report a Biblical AI answer as inaccurate, a copy of that question and answer is kept for our
           team to check.
         </li>
-        <li>Barcode scans and food searches: the barcode or search text is sent to Open Food Facts and USDA FoodData Central to look the food up.</li>
+        <li>
+          Barcode scans and food searches: the barcode or search text is sent to Open Food Facts and USDA FoodData Central to look the food up. Product
+          photos from Open Food Facts are loaded by your device directly from Open Food Facts (openfoodfacts.org), which therefore receives your IP address.
+        </li>
+        <li>
+          Outside services your device contacts while you use the app, each of which receives your IP address and browser or app details under its own
+          privacy terms: Cloudflare Turnstile, a bot check on the sign-up, sign-in and email-request forms (only if we switch it on), which Cloudflare uses
+          to tell people from automated sign-ups; YouTube (through its no-cookie player, youtube-nocookie.com) and Vimeo, when a website exercise page shows
+          a video from them (in the phone app such a video opens in your phone&apos;s browser instead); and other websites our team links exercise pictures
+          from, when your device shows such a picture. [OWNER AND ATTORNEY REVIEW: these outside services were added 2026-12-14.]
+        </li>
+        <li>
+          Account emails: the sign-up confirmation and password-reset emails go to your email address through our authentication provider (Supabase) and
+          its email delivery provider, {ownerFactText("emailProvider")}. We send no other email and no marketing email.
+        </li>
         <li>Billing status from our payment processors: Stripe for purchases on the website, and Apple or Google (through RevenueCat) for purchases in the app. We do not store card numbers.</li>
         <li>
           Workout events and logs: for each workout we record our own events (workout started, first set completed, completed or abandoned) with the
@@ -90,9 +123,11 @@ export default function PrivacyPage() {
       </p>
       <h2>Processors</h2>
       <p>
-        Supabase (database, authentication, storage), Stripe (web payments), RevenueCat with Apple and Google (in-app purchases), Anthropic (AI
-        responses), Open Food Facts and USDA FoodData Central (food look-ups), {APPROVED_MAP_PROVIDER.name} (map background, only if switched on), Vercel (hosting).
-        [Counsel to verify and list data processing agreements.]
+        Supabase (database, authentication, storage, account emails), {ownerFactText("emailProvider")} (account email delivery), Stripe (web payments),
+        RevenueCat with Apple and Google (in-app purchases), Anthropic (AI responses), Open Food Facts and USDA FoodData Central (food look-ups and product
+        photos), {mapProvider} (map background, only if switched on){tileHost ? `, ${tileHost} (route map pictures)` : ""}, Cloudflare Turnstile (bot
+        check, only if switched on), YouTube and Vimeo (exercise videos on the website), Vercel (hosting). [Counsel to verify and list data processing
+        agreements. OWNER AND ATTORNEY REVIEW: Cloudflare, YouTube, Vimeo and the email delivery provider added 2026-12-14.]
       </p>
       <h2>How long we keep it</h2>
       <p>
