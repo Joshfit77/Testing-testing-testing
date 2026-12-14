@@ -31,16 +31,19 @@ header, a query parameter) cannot reach a live answer this way. The public switc
 | Limit | What it does |
 |---|---|
 | The deployment's ceiling, `FOUNDER_AI_TEST_MAX_USD` | Server setting, $0 (off) unless set to a plain amount from 0 to 25. An approval above it can't be used. |
-| The approved total | Hard cap for the whole approval. Reaching it stops founder testing until a new approval. |
-| The approved daily cap | Hard cap per UTC day (a calendar day, not a rolling 24 hours: up to two days' caps can be spent either side of midnight UTC, still within the total). Reaching it stops founder testing until midnight UTC. |
+| The approved total | Hard cap on everything founder testing has **ever** spent, across every approval, not only the current one. A request is refused once all founder spending so far plus its hold would pass the lower of the approval's total and the deployment's ceiling. A new approval does not reset it or add money by itself: after reaching it, founder testing can go on only under an approval with a higher total (at most $25.00, the most the database accepts) and a deployment ceiling raised to match. So founder testing can never spend more than $25.00 in all (plus any over-run by requests already running when one over-runs, which stops it; see Settlement). |
+| The approved daily cap | Hard cap per UTC day (a calendar day, not a rolling 24 hours: up to two days' caps can be spent either side of midnight UTC, still within the total), and at most 200 requests a UTC day. Reaching either stops founder testing until midnight UTC. |
 | Each request's ceiling | Reserved before the request is sent, in one database step, so two requests at once can't both pass the last cents (`tests/integration/founder-ai-test-db.test.ts` sends 30 at once against a $2.00 approval and exactly 3 pass). A request is built not to spend more than it holds: coach chat and Biblical AI answers stop at their own ceilings, and a Biblical study plan sends a second attempt only with the room its hold has left. |
-| Settlement | After the answer, the reservation is replaced by what the answer actually cost. When that can't be known (a request cut off by a time-out or a cancel, a reply the app couldn't read, a lost connection), the whole reservation counts, because the provider may have billed all of it. If a request ever costs more than its reservation, the full cost is still recorded and the approval stops at once (the admin page shows "Stopped automatically", and the audit log records it); nothing more runs until you approve again. |
+| Settlement | After the answer, the reservation is replaced by what the answer actually cost. When that can't be known (a request cut off by a time-out or a cancel, a reply the app couldn't read, a lost connection), the whole reservation counts, because the provider may have billed all of it. If a request ever costs more than its reservation, the full cost is still recorded and whatever approval is in force when it settles stops at once, even one you made while the request was running (the admin page shows "Stopped automatically", and the audit log records it every time, including when no approval was in force to stop); nothing more runs until you approve again. |
 | The standard models | Each request's reservation (its hold) is priced for the app's standard models. If the deployment names another model (`COACH_MODEL_FAST`, `COACH_MODEL_SMART`), founder testing turns itself off, because one request could then cost more than its hold. |
 | The emergency stop | The existing AI emergency stop still stops everything, founder testing included. |
+| Tickets | Each request first needs a single-use ticket, valid for 60 seconds, issued only to the administrator whose approval is in force (checked again from their own sign-in each time). An account holding 200 unused tickets gets no more until some are used or expire. When the ticket is used, the database checks again that the approval is still theirs and that the account is still on the tester list, so removal from the list stops the next request, not only the next ticket. |
+| One approval at a time | Approving, Stop now, the automatic stop and every reservation take the same database lock, one after another. So at most one approval is ever in force, a new approval replaces the one before it, and no request is reserved under an approval after it has been stopped. |
 | **Stop now** | On the admin Live AI page. Ends the approval at once, with a reason, recorded in the admin audit log. It stops both assistants together; there is no separate stop for one assistant (the AI Coach kill switch and the emergency stop also cover both). |
 
-Each founder answer shows a label, **Live**, **Test stand-in** or **Simulated**, with what it cost, and the running
-totals against the approved total and today's cap. If a live answer fails, crisis guidance is still shown.
+Each founder answer (coach replies and drafts, Biblical questions and Biblical study plans) shows a label, **Live**,
+**Test stand-in** or **Simulated**, with what it cost, and the running totals against the approved total and today's
+cap. If a live answer fails, crisis guidance is still shown.
 
 Founder answers go through the same code as members' answers would: the same crisis screens, checks of each answer,
 and Scripture quotation checks.
@@ -62,7 +65,7 @@ and Scripture quotation checks.
 | Total for founder live testing | **$10.00** |
 | Daily cap | **$3.00** |
 | Length | **30 days** from approval |
-| Suggested first approval | **$2.00** total (then a new approval for the rest once the first answers look right) |
+| Suggested first approval | **$2.00** total (then, once the first answers look right, a new approval with the full **$10.00** total: the total counts everything spent under every approval, so the $2.00 already spent is inside it) |
 | Deployment ceiling (`FOUNDER_AI_TEST_MAX_USD`) | 10 (or 2 for the starter approval) |
 
 Nothing above is approved yet. The ceiling stays 0 until it is.
@@ -72,6 +75,12 @@ Nothing above is approved yet. The ceiling stays 0 until it is.
 - **A founder account in the private preview.** The preview signs you in as the sample member, which is a demo account,
   so its answers stay simulated even with a key and an approval. A separate, non-demo founder account for the preview
   (with its own sign-in and password file) is not built; it needs its own review because it adds a sign-in route.
+- **The preview's founder route is in the code but can't be reached.** The code has a route for the preview (a demo
+  deployment) to answer live for a founder account there (`src/lib/ai/founder-test.ts`, with `PREVIEW_ANTHROPIC_API_KEY`
+  and `PREVIEW_FOUNDER_AI_MAX_USD`). It still needs every check above, done by the database, and the database refuses
+  every demo account. The preview's only account is the sample member, which is a demo account, so this route can't
+  answer anything live today. **Founder decision:** keep it for a future preview founder account (it still needs that
+  account's own review), or remove it so the preview can never answer live.
 - **An end-to-end browser test** of the founder path (not run here: no app build in this round).
 - **Stored readouts.** The per-answer cost and totals are shown while the screen is open; the admin page shows the
   stored totals.
