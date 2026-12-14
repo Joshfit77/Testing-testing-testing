@@ -14110,8 +14110,9 @@ revoke execute on function public.activation_on_workout_write() from public, ano
 --    tester list and not a demo account, and an approval in force), then hands it to reserve_founder_ai_test (service
 --    role only), which consumes it. A member can never get a ticket (the function checks is_admin() first); the founder
 --    gets one only for themselves. Expired tickets are removed on every call, and a caller holding 200 gets no more.
--- 4. reserve_founder_ai_test: under one lock, refuses unless the deployment ceiling is above $0.00 and an approval is
---    in force, takes the hold for the request from founder_ai_test_hold (decided here, not by the server), refuses when
+-- 4. reserve_founder_ai_test: under one lock, refuses unless the deployment ceiling is above $0.00, the requester is
+--    still on the live AI tester list (so removal from it takes effect at the next reservation, not only at the next
+--    ticket) and an approval is in force, takes the hold for the request from founder_ai_test_hold (decided here, not by the server), refuses when
 --    the committed total or today's committed amount plus the hold would pass its cap (the lower of the approval and the
 --    deployment ceiling), then reserves through reserve_ai_usage with the app-wide budgets the server passes, so the
 --    spend counts inside the app-wide monthly and daily budgets and the emergency stop refuses it in the same
@@ -14120,8 +14121,10 @@ revoke execute on function public.activation_on_workout_write() from public, ano
 -- 5. Settlement cannot be skipped: when the usage row is closed (finalize_ai_usage, or release_ai_usage's "counted"),
 --    a trigger settles the founder row at the recorded cost; release_founder_ai_test settles at the charge on a failure,
 --    and at no less than the hold when what was billed can't be known (cut off, cancelled, unreadable); a usage row
---    deleted while still open (stale-hold cleanup after a server died) settles at its hold. A request that settles above
---    its hold is still recorded in full, and stops its approval at once (founder_ai_test_stop_if_over, audited).
+--    deleted while still open (stale-hold cleanup after a server died) settles at its hold; so does a failure released
+--    with no kind given. A request that settles above its hold is still recorded in full, and stops whatever approval is
+--    in force at that moment, even when it is not the one the request was reserved under (founder_ai_test_stop_if_over,
+--    always audited).
 -- 6. ai_usage_events.founder_test marks the usage rows of founder test requests.
 --
 -- Roll back (the server code before this migration ignores all of it):
@@ -14470,6 +14473,10 @@ begin
   if t.approval_id is null or not exists (select 1 from public.founder_ai_test_approvals a where a.id = t.approval_id and a.approved_by = p_user) then
     raise exception 'founder_test_not_approved' using errcode = 'P0001';
   end if;
+  -- Still on the live AI tester list: a ticket taken before removal from it is refused here, not only the next ticket.
+  if not exists (select 1 from public.ai_live_testers lt where lt.user_id = p_user and (lt.expires_at is null or lt.expires_at > now())) then
+    raise exception 'founder_test_not_eligible: not_tester' using errcode = '42501';
+  end if;
   v_total_cap := least(t.total_cap_micros, v_ceiling);
   v_day_cap := least(t.daily_cap_micros, v_ceiling);
   v_hold := public.founder_ai_test_hold(p_kind, p_tier);
@@ -14512,9 +14519,12 @@ revoke all on function public.reserve_founder_ai_test(uuid, uuid, text, text, te
 grant execute on function public.reserve_founder_ai_test(uuid, uuid, text, text, text, integer, bigint, integer, integer, integer, bigint, text, bigint) to service_role;
 
 -- ------------------------------------------------------------------------------------------------ 8. settlement
--- A request that cost more than it held stops its approval at once (the holds are sized so this should never happen;
--- if it does, the caps can no longer be trusted to bound the next request). The cost is still recorded in full, the
--- approval is revoked with no administrator named, and the audit log records it. Nothing more starts until a new
+-- A request that cost more than it held stops founder testing at once (the holds are sized so this should never happen;
+-- if it does, the caps can no longer be trusted to bound the next request). The cost is still recorded in full. Whatever
+-- approval is in force when the request settles is revoked, with no administrator named, even when it is not the one
+-- the request was reserved under (the founder may have approved new caps while it ran). It takes the founder testing
+-- lock, as approving, revoking and reserving do, so no reservation passes under an approval it is stopping. The audit
+-- log always records it: the approval stopped, or none when nothing was in force. Nothing more starts until a new
 -- approval. Called only from the settlement functions below.
 create or replace function public.founder_ai_test_stop_if_over(p_usage_id uuid)
 returns void
@@ -14526,7 +14536,7 @@ declare
   v_approval uuid;
   v_held bigint;
   v_settled bigint;
-  v_count integer;
+  v_stopped uuid[];
 begin
   select f.approval_id, f.held_micros, f.settled_micros into v_approval, v_held, v_settled
     from public.founder_ai_test_requests f
@@ -14534,23 +14544,27 @@ begin
   if v_approval is null or v_settled <= v_held then
     return;
   end if;
-  update public.founder_ai_test_approvals a
-    set revoked_at = now(), revoke_reason = 'Stopped automatically: a request cost more than it held'
-    where a.id = v_approval and a.revoked_at is null and a.superseded_at is null;
-  get diagnostics v_count = row_count;
-  if v_count > 0 then
-    insert into public.admin_audit_logs (actor_id, action, entity_type, entity_id, details)
-      values (null, 'founder_ai_test.auto_stop', 'founder_ai_test_approval', v_approval::text,
-              jsonb_build_object('held_micros', v_held, 'settled_micros', v_settled));
-  end if;
+  perform pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0));
+  with stopped as (
+    update public.founder_ai_test_approvals a
+      set revoked_at = now(), revoke_reason = 'Stopped automatically: a request cost more than it held'
+      where a.revoked_at is null and a.superseded_at is null
+      returning a.id
+  )
+  select coalesce(array_agg(stopped.id), '{}'::uuid[]) into v_stopped from stopped;
+  insert into public.admin_audit_logs (actor_id, action, entity_type, entity_id, details)
+    values (null, 'founder_ai_test.auto_stop', 'founder_ai_test_approval', v_stopped[1]::text,
+            jsonb_build_object('held_micros', v_held, 'settled_micros', v_settled, 'reserved_under', v_approval,
+                               'stopped', cardinality(v_stopped), 'stopped_ids', to_jsonb(v_stopped)));
 end;
 $$;
 revoke all on function public.founder_ai_test_stop_if_over(uuid) from public, anon, authenticated;
 
 -- A failed founder request: settled at what the provider billed, then released as any request (release_ai_usage), with
 -- the same charge so the app-wide figures agree. When what was billed can't be known (cut off by a time-out or a
--- cancel, a reply the app couldn't read, an unknown failure, a server that died), it is settled at no less than its
--- hold: the provider may have billed the whole request, and the founder caps never count less than that.
+-- cancel, a reply the app couldn't read, an unknown failure, a server that died, or no kind given at all, which
+-- release_ai_usage records as unknown), it is settled at no less than its hold: the provider may have billed the whole
+-- request, and the founder caps never count less than that.
 create or replace function public.release_founder_ai_test(p_usage_id uuid, p_charge_micros bigint default 0, p_failure_kind text default null)
 returns table (outcome text, period text, threshold integer, spent_micros bigint, budget_micros bigint)
 language plpgsql
@@ -14564,7 +14578,7 @@ begin
   select f.held_micros into v_held from public.founder_ai_test_requests f
     where f.usage_id = p_usage_id and f.status = 'held'
       and exists (select 1 from public.ai_usage_events e where e.id = p_usage_id and e.finalized_at is null);
-  if v_held is not null and p_failure_kind in ('timeout', 'cancelled', 'unreadable', 'unknown', 'server_died') then
+  if v_held is not null and coalesce(p_failure_kind, 'unknown') in ('timeout', 'cancelled', 'unreadable', 'unknown', 'server_died') then
     v_charge := greatest(v_charge, v_held);
   end if;
   update public.founder_ai_test_requests f

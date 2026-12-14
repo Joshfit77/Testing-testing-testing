@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { anonClient, createTestUser, deleteTestUser, grantPlan, makeAdmin, serviceClient, snapshotAiBudgets, stackAvailable, type TestUser } from "./helpers";
-import { approvalStatement, approve, committed, dayFromNow, founderTestState, sql, sqlNoTriggers } from "./founder-ai-test-helpers";
+import { spawn } from "node:child_process";
+import { approvalStatement, approve, committed, DB_URL, dayFromNow, founderTestState, sql, sqlNoTriggers } from "./founder-ai-test-helpers";
 
 /**
  * Founder-only live AI testing in the database (migration 134): who can get a ticket, the approval and its bounds,
@@ -437,6 +438,137 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     expect(requestCount()).toBe(0);
     // The founder's own new approval is theirs again.
     expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    expect((await reserve({ p_tier: "fast" })).error).toBeNull();
+    state.wipeRequests();
+  });
+
+  const STOPPED = "Stopped automatically: a request cost more than it held";
+  const finalizeAt = (usageId: string, cost: number) =>
+    svc.rpc("finalize_ai_usage", { p_usage_id: usageId, p_model: "test-model", p_input_tokens: 1, p_output_tokens: 1, p_cost_micros: cost, p_cache_read_tokens: 0, p_cache_write_tokens: 0, p_no_cache_cost_micros: cost });
+  const inForce = () => sql(`select id from public.founder_ai_test_approvals where revoked_at is null and superseded_at is null`).map((r) => r[0]!);
+  const autoStops = (reservedUnder: string) => sql(`select coalesce(entity_id, ''), details ->> 'stopped', details ->> 'settled_micros' from public.admin_audit_logs where action = 'founder_ai_test.auto_stop' and details ->> 'reserved_under' = '${reservedUnder}'`);
+
+  it("a request that costs more than it held stops the approval in force, even one made while it ran (finalize path)", async () => {
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const [x] = inForce();
+    const a = row(await reserve({ p_tier: "fast" }));
+    // The founder approves new caps while the request is still running: the request's own approval is superseded.
+    expect((await approve(founder.client, 2, 1)).error).toBeNull();
+    const [y] = inForce();
+    expect(y).not.toBe(x);
+    expect((await finalizeAt(a.usage_id, 500_000)).error).toBeNull();
+    expect(sql(`select settled_micros from public.founder_ai_test_requests where id = '${a.request_id}'`)).toEqual([["500000"]]);
+    expect(sql(`select revoke_reason from public.founder_ai_test_approvals where id = '${y}'`)).toEqual([[STOPPED]]);
+    expect(inForce()).toEqual([]);
+    expect(autoStops(x!)).toEqual([[y, "1", "500000"]]);
+    expect((await ticket()).error?.message).toContain("founder_test_not_approved");
+    state.wipeRequests();
+  });
+
+  it("the same on the failure path (release_founder_ai_test), and after a Stop now followed by a new approval", async () => {
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const [x] = inForce();
+    const b = row(await reserve({ p_tier: "fast" }));
+    expect((await approve(founder.client, 2, 1)).error).toBeNull();
+    const [y] = inForce();
+    expect((await svc.rpc("release_founder_ai_test", { p_usage_id: b.usage_id, p_charge_micros: 400_000, p_failure_kind: "rerouted" })).error).toBeNull();
+    expect(sql(`select settled_micros from public.founder_ai_test_requests where id = '${b.request_id}'`)).toEqual([["400000"]]);
+    expect(sql(`select revoke_reason from public.founder_ai_test_approvals where id = '${y}'`)).toEqual([[STOPPED]]);
+    expect(autoStops(x!)).toEqual([[y, "1", "400000"]]);
+    expect((await ticket()).error?.message).toContain("founder_test_not_approved");
+    state.wipeRequests();
+
+    // Stopped by hand while it ran, then approved again: the new approval is the one stopped.
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const [x2] = inForce();
+    const c = row(await reserve({ p_tier: "fast" }));
+    expect((await founder.client.rpc("admin_revoke_founder_ai_test", { p_reason: "Integration: stop while running" })).error).toBeNull();
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const [y2] = inForce();
+    expect((await finalizeAt(c.usage_id, 45_000)).error).toBeNull();
+    expect(sql(`select revoke_reason from public.founder_ai_test_approvals where id = '${y2}'`)).toEqual([[STOPPED]]);
+    expect(autoStops(x2!)).toEqual([[y2, "1", "45000"]]);
+    state.wipeRequests();
+  });
+
+  it("an over-run with no approval in force is still audited, saying nothing was stopped", async () => {
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const [x] = inForce();
+    const d = row(await reserve({ p_tier: "fast" }));
+    expect((await founder.client.rpc("admin_revoke_founder_ai_test", { p_reason: "Integration: stop before it settles" })).error).toBeNull();
+    expect(inForce()).toEqual([]);
+    expect((await finalizeAt(d.usage_id, 100_000)).error).toBeNull();
+    expect(autoStops(x!)).toEqual([["", "0", "100000"]]);
+    // The approval stopped by hand keeps the reason it was stopped with.
+    expect(sql(`select revoke_reason from public.founder_ai_test_approvals where id = '${x}'`)).toEqual([["Integration: stop before it settles"]]);
+    // A request settled within its hold stops nothing and writes no audit row.
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const [y] = inForce();
+    const e = row(await reserve({ p_tier: "fast" }));
+    expect((await finalizeAt(e.usage_id, 29_000)).error).toBeNull();
+    expect(inForce()).toEqual([y]);
+    expect(autoStops(y!)).toEqual([]);
+    state.wipeRequests();
+  });
+
+  it("the automatic stop waits for the founder testing lock that approving, revoking and reserving take", async () => {
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const [x] = inForce();
+    const a = row(await reserve({ p_tier: "fast" }));
+    // Another session holds the lock for two seconds (as an approval or a reservation in progress would).
+    const name = `founder-lock-${a.request_id}`;
+    const holder = spawn("psql", [DB_URL, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", "begin; select pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0)); select pg_sleep(2); commit;"], { env: { ...process.env, PGAPPNAME: name }, stdio: "ignore" });
+    const done = new Promise<number | null>((resolve) => holder.on("exit", resolve));
+    const t0 = Date.now();
+    while (sql(`select count(*) from pg_stat_activity where application_name = '${name}' and query like '%pg_sleep%' and state = 'active'`)[0]![0] !== "1") {
+      expect(Date.now() - t0).toBeLessThan(10_000);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const started = Date.now();
+    expect((await finalizeAt(a.usage_id, 100_000)).error).toBeNull();
+    const waited = Date.now() - started;
+    expect(await done).toBe(0);
+    // It ran only once the lock was let go, and then stopped the approval in force.
+    expect(waited).toBeGreaterThanOrEqual(1_000);
+    expect(autoStops(x!)).toEqual([[x, "1", "100000"]]);
+    state.wipeRequests();
+  });
+
+  it("a failure released with no kind given is settled at no less than its hold", async () => {
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const a = row(await reserve({ p_tier: "fast" }));
+    expect((await svc.rpc("release_founder_ai_test", { p_usage_id: a.usage_id, p_charge_micros: 0, p_failure_kind: null })).error).toBeNull();
+    expect(sql(`select status, settled_micros, failure_kind from public.founder_ai_test_requests where id = '${a.request_id}'`)).toEqual([["settled", String(FAST), "unknown"]]);
+    const b = row(await reserve({ p_tier: "fast" }));
+    expect((await svc.rpc("release_founder_ai_test", { p_usage_id: b.usage_id, p_charge_micros: 1_000 })).error).toBeNull();
+    expect(sql(`select status, settled_micros, failure_kind from public.founder_ai_test_requests where id = '${b.request_id}'`)).toEqual([["settled", String(FAST), "unknown"]]);
+    // Within its hold, nothing is stopped.
+    expect(inForce()).toHaveLength(1);
+    state.wipeRequests();
+  });
+
+  it("removal from the tester list takes effect at the reservation: a ticket taken before it is refused", async () => {
+    expect((await approve(founder.client, 2, 2)).error).toBeNull();
+    const before = requestCount();
+    const t = (await ticket()).data as string;
+    const t2 = (await ticket()).data as string;
+    expect(t).toBeTruthy();
+    expect(t2).toBeTruthy();
+    expect((await svc.from("ai_live_testers").delete().eq("user_id", founder.id)).error).toBeNull();
+    try {
+      const r = await reserveWith(t, { p_tier: "fast" });
+      expect(r.error?.message).toContain("founder_test_not_eligible: not_tester");
+      expect(requestCount()).toBe(before);
+      // An entry that has ended counts as removed.
+      expect((await svc.from("ai_live_testers").insert({ user_id: founder.id, note: "Integration: founder test account", expires_at: new Date(Date.now() + 60_000).toISOString() })).error).toBeNull();
+      sql(`update public.ai_live_testers set expires_at = now() - interval '1 second' where user_id = '${founder.id}'`);
+      expect((await reserveWith(t2, { p_tier: "fast" })).error?.message).toContain("founder_test_not_eligible: not_tester");
+      expect(requestCount()).toBe(before);
+    } finally {
+      await svc.from("ai_live_testers").delete().eq("user_id", founder.id);
+      expect((await svc.from("ai_live_testers").insert({ user_id: founder.id, note: "Integration: founder test account" })).error).toBeNull();
+    }
+    // Back on the list: a new ticket reserves again.
     expect((await reserve({ p_tier: "fast" })).error).toBeNull();
     state.wipeRequests();
   });

@@ -803,7 +803,9 @@ $spec$, false) is not null as ok \gset verify_spec_
 -- are unreadable; the reservation, release, totals and hold are server-only; the ticket and status functions identify
 -- the caller from their JWT; the ticket, approve and revoke functions check is_admin() first, approving and revoking
 -- take the founder testing lock (one approval in force), and a caller holds at most 200 tickets. The holds and the cap
--- checks are pinned by body lines; the settlement triggers fire only for founder rows.
+-- checks are pinned by body lines; the settlement triggers fire only for founder rows. A reservation re-checks the tester
+-- list; a failure with no kind given is settled at no less than its hold; an over-run takes the same lock, stops
+-- whatever approval is in force (not only the one it was reserved under) and is always audited.
 select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.spec') || $spec$
 134 | migration       | 20261214000134
 134 | table           | public.founder_ai_test_approvals
@@ -837,12 +839,13 @@ select pg_catalog.set_config('verify.spec', pg_catalog.current_setting('verify.s
 134 | function        | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | security_definer search_path=public
 134 | no_execute      | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | public,anon,authenticated
 134 | execute         | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | service_role
-134 | body            | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | founder_test_assistant && delete from public.founder_ai_test_tickets && pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0)) && founder_test_inert && founder_test_not_approved && founder_test_total_cap && founder_test_daily_cap && public.reserve_ai_usage( && set founder_test = true
+134 | body            | public.reserve_founder_ai_test(uuid,uuid,text,text,text,integer,bigint,integer,integer,integer,bigint,text,bigint) | founder_test_assistant && delete from public.founder_ai_test_tickets && pg_advisory_xact_lock(hashtextextended('founder_ai_test', 0)) && founder_test_inert && founder_test_not_approved && public.ai_live_testers && founder_test_not_eligible: not_tester && founder_test_total_cap && founder_test_daily_cap && public.reserve_ai_usage( && set founder_test = true
 134 | function        | public.release_founder_ai_test(uuid,bigint,text) | security_definer search_path=public
 134 | no_execute      | public.release_founder_ai_test(uuid,bigint,text) | public,anon,authenticated
+134 | body_match      | public.release_founder_ai_test(uuid,bigint,text) | \mif v_held is not null and coalesce\(p_failure_kind, 'unknown'\) in \('timeout', 'cancelled', 'unreadable', 'unknown', 'server_died'\) then\s+v_charge := greatest\(v_charge, v_held\); && \mperform public\.founder_ai_test_stop_if_over\(p_usage_id\);
 134 | function        | public.founder_ai_test_stop_if_over(uuid) | security_definer search_path=public
 134 | no_execute      | public.founder_ai_test_stop_if_over(uuid) | public,anon,authenticated
-134 | body            | public.founder_ai_test_stop_if_over(uuid) | v_settled <= v_held && revoked_at = now() && founder_ai_test.auto_stop
+134 | body_match      | public.founder_ai_test_stop_if_over(uuid) | \mif v_approval is null or v_settled <= v_held then\s+return; && \mperform pg_advisory_xact_lock\(hashtextextended\('founder_ai_test', 0\)\); && \mset revoked_at = now\(\), revoke_reason = 'Stopped automatically: a request cost more than it held'\s+where a\.revoked_at is null and a\.superseded_at is null\s+returning && \)\s+select coalesce\(array_agg\(stopped\.id\), '\{\}'::uuid\[\]\) into v_stopped from stopped;\s+insert into public\.admin_audit_logs && 'founder_ai_test\.auto_stop'
 134 | function        | public.founder_ai_test_totals() | security_definer search_path=public
 134 | no_execute      | public.founder_ai_test_totals() | public,anon,authenticated
 134 | no_execute      | public.founder_ai_test_hold(text,text) | public,anon,authenticated

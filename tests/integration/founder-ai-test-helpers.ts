@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * triggers off for that one transaction (session_replication_role), and puts back any approval it superseded.
  * TEST_DB_URL, default: the local Supabase CLI database. Test databases only.
  */
-const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+export const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
 export function sql(query: string): string[][] {
   const r = spawnSync("psql", [DB_URL, "-X", "-q", "-At", "-F", "\t", "-v", "ON_ERROR_STOP=1", "-c", query], { encoding: "utf8" });
@@ -74,7 +74,7 @@ export function founderTestState(owners: () => string[] = () => []) {
         [
           ids.length ? `delete from public.ai_usage_events where id in (select usage_id from public.founder_ai_test_requests where approval_id in (${uuidList(ids)}))` : "",
           ids.length ? `delete from public.founder_ai_test_requests where approval_id in (${uuidList(ids)})` : "",
-          ids.length ? `delete from public.admin_audit_logs where entity_type = 'founder_ai_test_approval' and (entity_id in (${ids.map((i) => `'${i}'`).join(",")}) or actor_id in (${uuidList(userIds)}))` : "",
+          ids.length ? `delete from public.admin_audit_logs where entity_type = 'founder_ai_test_approval' and (entity_id in (${ids.map((i) => `'${i}'`).join(",")}) or actor_id in (${uuidList(userIds)}) or details ->> 'reserved_under' in (${ids.map((i) => `'${i}'`).join(",")}))` : "",
           ids.length ? `delete from public.founder_ai_test_approvals where id in (${uuidList(ids)})` : "",
           before.length ? `update public.founder_ai_test_approvals set superseded_at = null, revoked_at = null, revoked_by = null, revoke_reason = null where id in (${uuidList(before)}) and not exists (select 1 from public.founder_ai_test_approvals x where x.revoked_at is null and x.superseded_at is null and x.expires_at > now())` : "",
           `update public.founder_ai_test_approvals set superseded_at = null where id = (select a.id from public.founder_ai_test_approvals a where a.superseded_at >= '${startedAt}'::timestamptz and a.revoked_at is null and a.expires_at > now() order by a.approved_at desc limit 1) and not exists (select 1 from public.founder_ai_test_approvals x where x.revoked_at is null and x.superseded_at is null and x.expires_at > now())`,
