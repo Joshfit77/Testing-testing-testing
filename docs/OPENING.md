@@ -98,6 +98,11 @@ or reached again, does not play it. The app's own navigations and fetches are ne
 asked for). A launch the service worker passes on still counts (Chromium sends it with mode "navigate" but
 destination "empty").
 
+The private preview's front door (`scripts/preview/front-door.mjs`) answers `/` itself and sends each arrival to
+`/demo/enter`, which signs in the sample member and goes Home, where the opening plays on every full load. If that
+sign-in fails, `/demo/enter` sends the arrival to sign-in with the same `ngf_gate=1` mark, so the opening still plays
+there once (`src/app/demo/enter/route.ts`, `tests/unit/demo-enter-launch.test.ts`).
+
 ## When it plays
 
 `src/lib/opening.ts` decides, in an inline script in `<head>`, before the first paint, so neither the app nor the intro

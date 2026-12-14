@@ -22,7 +22,12 @@ const AUTH_PAGES = ["/login", "/signup"];
  * fetches (any type accepted, mode "cors", destination "empty") are neither.
  */
 export function isLaunch(request: NextRequest): boolean {
-  if (request.method !== "GET" || request.nextUrl.pathname !== "/") return false;
+  return request.nextUrl.pathname === "/" && isPageLoad(request);
+}
+
+/** A full page load (of any address), by the rule isLaunch describes. */
+export function isPageLoad(request: NextRequest): boolean {
+  if (request.method !== "GET") return false;
   if (!(request.headers.get("accept") ?? "").includes("text/html")) return false;
   const dest = request.headers.get("sec-fetch-dest");
   const mode = request.headers.get("sec-fetch-mode");
