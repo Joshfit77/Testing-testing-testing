@@ -1,0 +1,68 @@
+{
+  "note": "Biblical AI theological review. Each item's fingerprint is the SHA-256 of its exact text (src/lib/biblical-ai/review-manifest.ts). An approval holds the fingerprint the reviewer approved; when the text changes the item needs review again. Maintained with scripts/review/theology-packet.ts; checked by tests/unit/biblical-ai-review-manifest.test.ts. Approvals name the reviewer's role, never the reviewer.",
+  "items": [
+    {
+      "id": "framework",
+      "title": "Theological framework (D-17, with D-19, D-20 and D-21)",
+      "fingerprint": "9c8dba47d1feae80260a38a7ec5ed55b5ef9396b7f27942b4dab79e948a6a182",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "system-prompt",
+      "title": "The answer's system instructions (with the framework and suffering guidance as sent)",
+      "fingerprint": "414f8d3fcbc825d849cecd86a08bd64d4e896c98b6f16a046bda7b0f63cbf971",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "study-guidance",
+      "title": "Depth, area and study-plan instructions",
+      "fingerprint": "8f429a467617ca90758f144a8f87ef155f90873156d237fab5b8bf1d7d4865e7",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "planner-instructions",
+      "title": "Passage planner instructions (which passages are suggested first)",
+      "fingerprint": "21718b1c7f9cef298448b132fe640f52b0f710c0cee7f5889e72c1d64338246f",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "topic-index",
+      "title": "Curated topic and doctrine index",
+      "fingerprint": "410da602130be0bf9f43e911376eedb1d8061c4930fec7a426ab87aa5ba0cc31",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "teacher-rules",
+      "title": "Teacher rules (D-13, D-20): the approved list, the modern-teacher names and the fixed notice",
+      "fingerprint": "df07a49fb0387a8451a543d828e9069f0f31948d38118206e03e0202080c33fe",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "suffering-guidance",
+      "title": "Suffering and comfort guidance, and the comfort passages",
+      "fingerprint": "a4fddd7e45f3ec69b534b3d3447f5d805b73f7ea49297acf4e5a600e9e335cf7",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "care-and-crisis",
+      "title": "Crisis and eating-disorder care: the model's guidance, the passages held back, and the fixed safety texts",
+      "fingerprint": "7d11ad0135a0b266a4c3e8910bf1b32f06ef561d895eb9eea38bc4f855d7a0a8",
+      "status": "pending-review",
+      "approval": null
+    },
+    {
+      "id": "repair-rules",
+      "title": "Meaning-affecting repair rules (how quotations are corrected without asking the model again)",
+      "fingerprint": "dcd1c14cdd283032543640a0ae61e9688c190b24cf6559e0dd76d46b1b19389d",
+      "status": "pending-review",
+      "approval": null
+    }
+  ]
+}

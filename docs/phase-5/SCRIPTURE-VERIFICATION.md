@@ -58,7 +58,7 @@ correction rules do touch meaning and should be approved by the theological revi
 | 2. Other wording replaced with the BSB's words | Is replacing a paraphrase or older wording with the BSB's words of the same passage acceptable without asking the model again, given the member is told? The code only swaps words of the same passage, but a paraphrase that bent the meaning is now presented in the BSB's words under the model's sentence, which may still frame them in a way the reviewer would correct. Sample repairs are recorded in evaluation results under `repairs`. |
 | 3. Quotation marks taken off | Are the categories (member's own prayer, reflection questions, labelled slogans) the right ones? Unmarked words are shown as the answer's own words, not Scripture. |
 | Retrieval topic index | The curated topic and doctrine index (`src/lib/biblical-ai/topic-index.ts`; review sheet `docs/biblical-ai/TOPIC_INDEX_REVIEW.md`) chooses which passages are retrieved for doctrinal questions. Pending theological review since Phase 3. |
-| Approved teachers list and doctrinal framework | Already approved by the founder (D-19 to D-21); the code enforces no quotations of any person. |
+| Approved teachers list and doctrinal framework | Not yet reviewed by a theologian. The founder approved the framework only on condition of that review (D-17), and decided D-19 and D-21 subject to it; D-20 (the 1900 line for "modern" teachers) was decided without that condition. The code enforces no quotations of any person. The exact texts to review, and their status, are in `docs/biblical-ai/REVIEW-MANIFEST.json`. |
 
 Until approved, the mechanisms stay as they are (they reduce wrong Scripture and cost nothing), and the Biblical AI stays
 off for members.
