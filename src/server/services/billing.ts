@@ -160,7 +160,10 @@ export async function resolvePriceInterval(priceId: string | null | undefined): 
 
 async function getOrCreateCustomer(userId: string, email: string | undefined): Promise<string> {
   const admin = getServiceSupabase();
-  const { data } = await admin.from("billing_customers").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
+  const { data, error: readError } = await admin.from("billing_customers").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
+  // A read that failed is not "no customer yet": creating one then (after the idempotency key has expired) would replace
+  // the member's mapping and leave their existing customer, and any subscription on it, behind.
+  if (readError) throw readError;
   if (data?.stripe_customer_id) return data.stripe_customer_id as string;
   const customer = await getStripe().customers.create({ email, metadata: { user_id: userId } }, { idempotencyKey: `customer-${userId}` });
   const { error } = await admin.from("billing_customers").upsert({ user_id: userId, stripe_customer_id: customer.id }, { onConflict: "user_id" });
@@ -433,7 +436,9 @@ export async function syncSubscription(sub: Stripe.Subscription, fetchedAt: Date
     // A price this server doesn't know (e.g. the old price after new prices were configured without listing it in
     // STRIPE_PRICE_*_LEGACY). Keep the plan already stored for this subscription so a paying subscriber is never
     // downgraded by a configuration change; only a brand-new unknown subscription is skipped.
-    const { data: existing } = await admin.from("subscriptions").select("plan").eq("stripe_subscription_id", sub.id).eq("user_id", userId).maybeSingle();
+    const { data: existing, error: existingErr } = await admin.from("subscriptions").select("plan").eq("stripe_subscription_id", sub.id).eq("user_id", userId).maybeSingle();
+    // Unreadable is not "no stored plan": fail, so the event is delivered again, instead of skipping this update.
+    if (existingErr) throw existingErr;
     logError("billing.sync", new Error("Unknown price"), { subscription: sub.id, keptStoredPlan: Boolean(existing) });
     if (!existing) return;
     plan = existing.plan as PaidPlan;

@@ -45,9 +45,10 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
     return actionError("You've rebuilt your program several times in the last hour. Please try again later.");
   }
 
+  let finishedElsewhere = false;
   try {
     const consentAt = v.wellnessConsent ? (existing?.wellness_consent_at ?? new Date().toISOString()) : null;
-    const { error: pErr } = await supabase
+    const update = supabase
       .from("profiles")
       .update({
         display_name: v.displayName,
@@ -62,8 +63,27 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
         onboarding_completed_at: existing?.onboarding_completed_at ?? new Date().toISOString(),
       })
       .eq("id", user.id);
-    if (pErr) throw pErr;
+    if (firstTime) {
+      // A first-time save only applies to an account that still hasn't finished onboarding, checked by the database in
+      // the same write: if another submission finished it after the read above, nothing here is saved or rebuilt.
+      const { data: updated, error: pErr } = await update.is("onboarding_completed_at", null).select("id");
+      if (pErr) throw pErr;
+      finishedElsewhere = (updated?.length ?? 0) === 0;
+    } else {
+      const { error: pErr } = await update;
+      if (pErr) throw pErr;
+    }
+  } catch (err) {
+    logError("onboarding.save", err);
+    return actionError("We couldn't save your answers. Please try again.");
+  }
+  if (finishedElsewhere) {
+    // Finished already: keep everything as it is, and go Home as a finished first-time save does (without the welcome).
+    revalidatePath("/", "layout");
+    redirect("/home");
+  }
 
+  try {
     const { error: aErr } = await supabase.from("onboarding_answers").upsert({
       user_id: user.id,
       primary_goal: v.primaryGoal,
@@ -84,7 +104,9 @@ export async function saveOnboardingAction(input: OnboardingInput & { rebuildPro
       .upsert({ user_id: user.id, recorded_on: today, weight_kg: v.weightKg }, { onConflict: "user_id,recorded_on" });
     if (wErr) throw wErr;
 
-    const { data: goals } = await supabase.from("nutrition_goals").select("user_id, is_estimate").eq("user_id", user.id).maybeSingle();
+    // Unreadable is not "no goals": the member's own goals would be replaced by an estimate.
+    const { data: goals, error: goalsErr } = await supabase.from("nutrition_goals").select("user_id, is_estimate").eq("user_id", user.id).maybeSingle();
+    if (goalsErr) throw goalsErr;
     if (!goals || goals.is_estimate) await estimateAndSaveTargets(supabase, user.id);
 
     if (rebuild) {
@@ -264,7 +286,9 @@ export async function completeOnboardingAction(input: OnboardingPlanInput): Prom
       .upsert({ user_id: user.id, recorded_on: today, weight_kg: v.weightKg }, { onConflict: "user_id,recorded_on" });
     if (wErr) throw wErr;
 
-    const { data: goals } = await supabase.from("nutrition_goals").select("is_estimate").eq("user_id", user.id).maybeSingle();
+    // Unreadable is not "no goals": the member's own goals would be replaced by an estimate.
+    const { data: goals, error: goalsErr } = await supabase.from("nutrition_goals").select("is_estimate").eq("user_id", user.id).maybeSingle();
+    if (goalsErr) throw goalsErr;
     if (!goals || goals.is_estimate) {
       const b = calorieBudget({
         sex: v.sex,

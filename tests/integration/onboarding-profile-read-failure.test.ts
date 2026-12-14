@@ -31,12 +31,19 @@ vi.mock("next/navigation", async (original) => ({
 
 const available = await stackAvailable();
 
-/** How the member's reads of their own profile row go: normally, a 500, the read deadline, or "not onboarded" (stale). */
-type Mode = "ok" | "500" | "deadline" | "stale";
+/**
+ * How the member's reads of their own profile row go: normally, a 500, the read deadline, or "not onboarded" (stale).
+ * "goals500": the profile reads normally and the read of their nutrition goals answers 500 instead.
+ */
+type Mode = "ok" | "500" | "deadline" | "stale" | "goals500";
 let mode: Mode = "ok";
 const urlOf = (input: string | URL | Request) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
 const faulty: typeof fetch = async (input, init) => {
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+  if (mode === "goals500") {
+    if (method === "GET" && urlOf(input).includes("/rest/v1/nutrition_goals?")) return new Response(JSON.stringify({ message: "upstream failed" }), { status: 500, headers: { "content-type": "application/json" } });
+    return fetch(input, init);
+  }
   if (method !== "GET" || !urlOf(input).includes("/rest/v1/profiles?") || mode === "ok") return fetch(input, init);
   if (mode === "500") return new Response(JSON.stringify({ message: "upstream failed" }), { status: 500, headers: { "content-type": "application/json" } });
   if (mode === "deadline") {
@@ -112,6 +119,7 @@ describe.skipIf(!available)("onboarding when the profile read fails: an existing
   const svc = serviceClient();
   let existing: TestUser;
   let fresh: TestUser;
+  let withGoals: TestUser;
   const COMPLETED = "2025-03-04T05:06:07+00:00";
 
   const profileOf = async (id: string) => (await svc.from("profiles").select("onboarding_completed_at, display_name, sex, height_cm, timezone, birth_year").eq("id", id).single()).data!;
@@ -120,15 +128,20 @@ describe.skipIf(!available)("onboarding when the profile read fails: an existing
   const weightsOf = async (id: string) => (await svc.from("weight_entries").select("recorded_on, weight_kg").eq("user_id", id)).data ?? [];
 
   beforeAll(async () => {
-    [existing, fresh] = await Promise.all([createTestUser("ob-readfail-existing"), createTestUser("ob-readfail-new")]);
-    await Promise.all([existing, fresh].map((u) => recordSignupAcceptances(u.id)));
+    [existing, fresh, withGoals] = await Promise.all([createTestUser("ob-readfail-existing"), createTestUser("ob-readfail-new"), createTestUser("ob-readfail-goals")]);
+    await Promise.all([existing, fresh, withGoals].map((u) => recordSignupAcceptances(u.id)));
+    // A member who finished onboarding and then set their own nutrition goals.
+    const g = await svc.from("profiles").update({ onboarding_completed_at: COMPLETED, timezone: "UTC" }).eq("id", withGoals.id);
+    expect(g.error).toBeNull();
+    const ng = await svc.from("nutrition_goals").upsert({ user_id: withGoals.id, calories: 2345, protein_g: 171, carbs_g: 222, fat_g: 77, water_ml: 3100, is_estimate: false });
+    expect(ng.error).toBeNull();
     // A member who finished onboarding long ago.
     const p = await svc.from("profiles").update({ onboarding_completed_at: COMPLETED, display_name: "Longtime", sex: "female", height_cm: 165, timezone: "UTC", birth_year: 1980 }).eq("id", existing.id);
     expect(p.error).toBeNull();
     const a = await svc.from("onboarding_answers").insert({ user_id: existing.id, primary_goal: "build_strength", experience: "advanced", days_per_week: 5, session_minutes: 60, equipment: ["barbell"], preferred_types: [], dietary_preferences: ["no_preference"], diet_type: "balanced" });
     expect(a.error).toBeNull();
   });
-  afterAll(async () => Promise.all([existing, fresh].map((u) => deleteTestUser(u))));
+  afterAll(async () => Promise.all([existing, fresh, withGoals].map((u) => deleteTestUser(u))));
   beforeEach(() => {
     mode = "ok";
   });
@@ -174,6 +187,34 @@ describe.skipIf(!available)("onboarding when the profile read fails: an existing
     expect(out).toMatchObject({ result: { ok: false, message: expect.stringMatching(/couldn't load your account/i) } });
     mode = "ok";
     await untouched();
+  });
+
+  it("a first-time save whose read was stale (finished meanwhile elsewhere): nothing saved, nothing rebuilt, sent Home", async () => {
+    const { saveOnboardingAction } = await import("@/server/actions/onboarding");
+    current = await faultyClientFor(existing);
+    mode = "stale";
+    const out = await settle(() => saveOnboardingAction(preferences));
+    // Before: the profile was overwritten, a program built and the member welcomed again (/home?welcome=1).
+    expect(out).toEqual({ redirectedTo: "/home" });
+    mode = "ok";
+    await untouched();
+  });
+
+  it("saving training preferences with the goals read failing: the member's own goals are not replaced by an estimate", async () => {
+    const { saveOnboardingAction } = await import("@/server/actions/onboarding");
+    current = await faultyClientFor(withGoals);
+    mode = "goals500";
+    const out = await settle(() => saveOnboardingAction(preferences));
+    expect(out).toMatchObject({ result: { ok: false } });
+    mode = "ok";
+    expect((await svc.from("nutrition_goals").select("calories, protein_g, carbs_g, fat_g, water_ml, is_estimate").eq("user_id", withGoals.id).single()).data).toEqual({
+      calories: 2345,
+      protein_g: 171,
+      carbs_g: 222,
+      fat_g: 77,
+      water_ml: 3100,
+      is_estimate: false,
+    });
   });
 
   it("saving unfinished answers with the profile read failing keeps nothing (the tab keeps its own copy)", async () => {
