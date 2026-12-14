@@ -21,6 +21,31 @@ export const AUTH_UNAVAILABLE_HEADERS = { "Content-Type": "text/html; charset=ut
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Where the sign-in check that couldn't reach Auth ran. */
+export type AuthUnavailableWhere = "middleware" | "page" | "action";
+
+/** At most one line per place every this many milliseconds; the lines held back are counted in the next one. */
+export const AUTH_UNAVAILABLE_LOG_INTERVAL_MS = 10_000;
+const lastLogged = new Map<AuthUnavailableWhere, { at: number; held: number }>();
+
+/**
+ * Logs that a sign-in check couldn't reach Supabase Auth, so an outage (or a misconfiguration that looks like one,
+ * such as a wrong internal Auth address) shows in the server log even though members only see "try again". Only the
+ * place and the first segment of the path are written (never the query, a member id or a token), at most once per
+ * place every AUTH_UNAVAILABLE_LOG_INTERVAL_MS, with the number of lines held back since. Works in the middleware's
+ * runtime too (no Node-only modules).
+ */
+export function logAuthUnavailable(where: AuthUnavailableWhere, requestedPath: string | null | undefined, now = Date.now()): void {
+  const seen = lastLogged.get(where);
+  if (seen && now - seen.at < AUTH_UNAVAILABLE_LOG_INTERVAL_MS) {
+    seen.held += 1;
+    return;
+  }
+  lastLogged.set(where, { at: now, held: 0 });
+  const route = ("/" + (safeNextPath(requestedPath, "/").split(/[/?#]/)[1] ?? "")).slice(0, 40);
+  console.warn(JSON.stringify({ level: "warn", scope: "auth.unavailable", where, route, heldBack: seen?.held ?? 0, at: new Date(now).toISOString() }));
+}
+
 /** Where a page whose sign-in check couldn't reach Auth sends the member: the outage page, with the way back. */
 export function authUnavailableLocation(requestedPath: string | null | undefined): string {
   return `${AUTH_UNAVAILABLE_PATH}?next=${encodeURIComponent(safeNextPath(requestedPath))}`;

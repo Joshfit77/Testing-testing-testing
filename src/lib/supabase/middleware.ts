@@ -6,7 +6,7 @@ import { authCheckGlobal, getUserWithin } from "@/lib/supabase/auth-check";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { OPENING_LAUNCH_COOKIE, OPENING_LAUNCH_COOKIE_MAX_AGE, RETURNING_COOKIE } from "@/lib/opening";
-import { AUTH_UNAVAILABLE_HEADERS, authUnavailableHtml, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
+import { AUTH_UNAVAILABLE_HEADERS, authUnavailableHtml, logAuthUnavailable, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
 
 // Every signed-in area. A signed-out visit is sent to /login with `next` (path + query) so signing in
 // lands back on the same screen instead of bouncing to /home.
@@ -48,6 +48,7 @@ export function markLaunch(response: NextResponse, request: NextRequest): NextRe
  * cookie Supabase refreshed on the way is kept.
  */
 export function authUnavailableResponse(request: NextRequest, refreshed?: NextResponse): NextResponse {
+  logAuthUnavailable("middleware", request.nextUrl.pathname);
   const html = authUnavailableHtml(request.nextUrl.pathname + request.nextUrl.search);
   const response = new NextResponse(html, { status: 503, headers: AUTH_UNAVAILABLE_HEADERS });
   for (const c of refreshed?.cookies.getAll() ?? []) response.cookies.set(c);

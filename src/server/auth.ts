@@ -3,7 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isAuthRetryableFetchError, type SupabaseClient, type User } from "@supabase/supabase-js";
-import { authUnavailableLocation, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
+import { authUnavailableLocation, logAuthUnavailable, REQUEST_PATH_HEADER } from "@/lib/auth-unavailable-page";
 import { openedByRecentEmailLink } from "@/lib/auth/password-reset-session";
 import { sessionMaxAgeDays, sessionTooOld } from "@/lib/auth/session-age";
 import { isProductionDeployment } from "@/lib/deployment";
@@ -15,6 +15,7 @@ import type { ProfileRow } from "@/lib/types/db";
 import { isServiceRoleConfigured } from "@/server/env";
 import { hasCurrentAcceptance, reacceptRequired } from "@/server/legal";
 import { resetLinkSessionOpen } from "@/server/reset-link-session";
+import { insideServerAction } from "@/server/server-action-phase";
 
 /**
  * Supabase Auth couldn't be reached (a network failure or a 5xx), so this server action's session couldn't be checked.
@@ -66,16 +67,20 @@ export async function sessionOpenedByResetLink(): Promise<boolean> {
  * AuthUnavailableError, to answer with its own "try again"; a page is sent to the "you're still signed in, try again"
  * page (/try-again, a 503), with the way back to the page it asked for. The middleware's own check answers that way
  * when it can't reach Auth, but under load its check can pass and this one, a moment later, fail; a page can't answer
- * 503 itself, and the error otherwise reached the generic error screen (a 500).
+ * 503 itself, and the error otherwise reached the generic error screen (a 500). "A server action" means the action
+ * function itself: the page Next re-renders after an action, in the same POST, is a page here (it checks the member
+ * again, and if that check fails it goes to /try-again too; the action's own result has already been decided).
  */
 export async function requireUser(): Promise<User> {
   const { user, unavailable } = await verifiedMember();
   if (user) return user;
   if (unavailable) {
     const requestHeaders = await headers();
-    // A server action is a POST carrying Next's action header (the middleware tells them apart the same way).
-    if (requestHeaders.has("next-action")) throw new AuthUnavailableError();
-    redirect(authUnavailableLocation(requestHeaders.get(REQUEST_PATH_HEADER)));
+    const requestedPath = requestHeaders.get(REQUEST_PATH_HEADER);
+    const action = insideServerAction(requestHeaders);
+    logAuthUnavailable(action ? "action" : "page", requestedPath);
+    if (action) throw new AuthUnavailableError();
+    redirect(authUnavailableLocation(requestedPath));
   }
   redirect("/login");
 }

@@ -11,6 +11,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
  * Real Supabase clients, middleware, requireUser and /try-again route, with a stand-in for the network: the first
  * sign-in check (the middleware's) is answered, the next one (the page's) fails as the network does.
  */
+// Next's server installs AsyncLocalStorage globally before its request stores are created; so does this test, so the
+// request store below is the real one (without it Next uses a stand-in whose run() throws).
+await vi.hoisted(async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  (globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage = AsyncLocalStorage;
+});
 vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co");
 vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key-for-tests");
 vi.stubEnv("SUPABASE_INTERNAL_URL", "");
@@ -52,7 +58,11 @@ vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
 });
 
 const { updateSession } = await import("@/lib/supabase/middleware");
-const { requireUser } = await import("@/server/auth");
+const { requireOnboardedUser, requireUser } = await import("@/server/auth");
+// Next's own request store, which carries the request's phase: "action" while a server action's function runs, then
+// "render" for the page Next re-renders after it in the same POST (next/dist/server/app-render/action-handler.js).
+const { workUnitAsyncStorage } = await import("next/dist/server/app-render/work-unit-async-storage.external");
+type Phase = "action" | "render";
 
 afterAll(() => {
   vi.unstubAllEnvs();
@@ -161,6 +171,95 @@ describe("the middleware's sign-in check passes, the page's own check can't reac
     // Before: "Something went wrong. Please try again."
     expect(result.message).toMatch(/still signed in/i);
     expect(result.message).toMatch(/nothing was saved/i);
+  });
+});
+
+const outcomeOf = (p: Promise<unknown>) =>
+  p.then(
+    (r) => `user ${(r as { id?: string; user?: { id: string } }).id ?? (r as { user: { id: string } }).user.id}`,
+    (e: unknown) => (e instanceof Redirect ? `redirect ${e.to}` : `error ${(e as Error).name}`),
+  );
+
+/**
+ * One server-action POST as Next runs it: the middleware, then the action's own check in the "action" phase, then
+ * (same request store, phase switched to "render", the action header still present) the (app) layout and the page.
+ */
+async function actionPost(path: string, cookies: { name: string; value: string }[]) {
+  jar = cookies;
+  const request = visit(path, cookies, { "next-action": "7f3a0c1d2e", accept: "text/x-component" });
+  const middleware = await updateSession(request);
+  forwarded = handedOn(request, middleware);
+  const store = { type: "request", phase: "action" as Phase };
+  return workUnitAsyncStorage.run(store as never, async () => {
+    const action = await outcomeOf(requireUser());
+    store.phase = "render";
+    const layout = await outcomeOf(requireOnboardedUser());
+    const page = await outcomeOf(requireUser());
+    return { middleware, action, layout, page };
+  });
+}
+
+describe("the page Next re-renders after a server action, in the same POST", () => {
+  it("the action's check passes, the re-render's check can't reach Auth: the outage page, not the generic error screen", async () => {
+    // Middleware, action, then the re-render's check (layout and page share it within one render; here they are
+    // separate calls, so the page's is answered "fetch failed" too).
+    answers = ["healthy", "healthy", "fetch failed", "fetch failed"];
+    const { middleware, action, layout, page } = await actionPost("/home", session(JWT));
+    expect(middleware.status).toBe(200);
+    expect(action).toBe(`user ${USER.id}`);
+    // Before: "error AuthUnavailableError" for both, because the action header is still on the request; above the
+    // (app) error boundary that reached global-error.tsx, replacing the whole app with "Something went wrong".
+    expect(layout).toBe(`redirect /try-again?next=${encodeURIComponent("/home")}`);
+    expect(page).toBe(`redirect /try-again?next=${encodeURIComponent("/home")}`);
+    expect(checks).toBe(4);
+  });
+
+  it("the action's own check can't reach Auth: the action still gets AuthUnavailableError, to answer for itself", async () => {
+    answers = ["healthy", "fetch failed"];
+    const { action, layout } = await actionPost("/nutrition", session(JWT));
+    expect(action).toBe("error AuthUnavailableError");
+    // The re-render's check (answered "healthy" here) renders the page as usual.
+    expect(layout).not.toMatch(/^error|try-again|login/);
+  });
+
+  it("a page request that carries the action header but isn't an action (a GET) gets the outage page, not an error", async () => {
+    answers = ["healthy", "fetch failed"];
+    jar = session(JWT);
+    const request = visit("/progress", session(JWT), { "next-action": "abc" });
+    forwarded = handedOn(request, await updateSession(request));
+    const page = await workUnitAsyncStorage.run({ type: "request", phase: "render" } as never, () => outcomeOf(requireUser()));
+    expect(page).toBe(`redirect /try-again?next=${encodeURIComponent("/progress")}`);
+  });
+
+  it("signed out or rejected during the re-render: still /login, never the outage page", async () => {
+    answers = ["healthy", "healthy", "invalid", "invalid"];
+    const { layout, page } = await actionPost("/home", session(JWT));
+    expect(layout).toBe("redirect /login");
+    expect(page).toBe("redirect /login");
+  });
+});
+
+describe("an outage is visible in the server log (members only see 'try again')", () => {
+  it("the middleware's failed check and a page's failed check each write a warning, without the query", async () => {
+    // One line per place per interval: step the clock past it so earlier tests' lines don't hold these back.
+    const start = Date.now() + 60_000;
+    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      answers = ["fetch failed"];
+      const { middleware } = await middlewareThenPage(visit("/nutrition?date=2026-12-13", session(JWT)), session(JWT));
+      expect(middleware.status).toBe(503);
+      vi.setSystemTime(start + 60_000);
+      answers = ["healthy", "fetch failed"];
+      const { page } = await middlewareThenPage(visit("/train/workout?day=d1", session(JWT)), session(JWT));
+      expect(page).toMatch(/^redirect \/try-again/);
+      const lines = warn.mock.calls.map((c) => JSON.parse(c[0] as string) as Record<string, unknown>).filter((l) => l.scope === "auth.unavailable");
+      expect(lines.map((l) => [l.where, l.route])).toEqual(expect.arrayContaining([["middleware", "/nutrition"], ["page", "/train"]]));
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/date=|day=d1|11111111/);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
 
