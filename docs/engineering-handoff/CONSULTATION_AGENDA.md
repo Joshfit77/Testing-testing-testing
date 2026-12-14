@@ -1,4 +1,4 @@
-# Two-hour consultation: Todd and Jon with the founder, Joshua and John
+# Two-hour consultation: the reviewing engineers with the founder, Joshua and John
 
 **Goal:** leave with a decided launch route, a named owner for each launch blocker, and a clear split between work that
 needs professional engineers and work the team can keep doing with Claude Code.
@@ -17,11 +17,11 @@ To see the app, use the private Codespaces preview. Local setup is in [DEVELOPER
 | Time | Block | Lead | What should come out of it |
 |---|---|---|---|
 | 0:00–0:10 | **Where things stand.** A walk through the executive summary: what is real, what is local only, what is off. | Founder | Shared picture; correct anything wrong in the documents |
-| 0:10–0:35 | **Launch route and production architecture.** Launch with AI off or on (Q1). Hosting and the Supabase plan, staging and production separation, the native shells loading a hosted site (`CAP_SERVER_URL`), backups, the scheduler, alerting, the order of R-1 to R-12. | Todd / Jon | A decided route; hosting choice; who builds staging |
-| 0:35–0:55 | **Security.** The SEC-01 to SEC-06 decisions: make the repository private now, CAPTCHA, the member second factor, cookie handling. Whether to commission a penetration test and when. Spot-check RLS live with `scripts/verify-database.sql` against a hosted database. | Todd / Jon | Accept, fix or defer for each Medium; a pen-test decision |
-| 0:55–1:15 | **App Store and Google Play readiness.** Device testing plan (R-10). In-app purchase via RevenueCat at the approved prices. Health data declarations. Review-guideline risks for health, AI and faith content. Apple and Google accounts and signing. | Todd / Jon | A device-test owner and date; the store checklist owner |
-| 1:15–1:35 | **AI reliability and cost.** What Stage D showed; whether Stage F is worth running now; the older helper (KI-04); the Free allowance (KI-05); the Biblical per-request ceiling (KI-07); the app-wide budget (KI-06). Professional reviewers needed (clinical, crisis, theological). | Founder / Todd / Jon | A recommendation on Stage F; a list of reviewers to approach |
-| 1:35–1:50 | **Maintainability and ownership.** The split below; the `answer.ts` size; migration squashing before the first production migration; the Dependabot policy; code review rules for AI-written changes. | Todd / Jon | Agreed split and review rules |
+| 0:10–0:35 | **Launch route and production architecture.** Launch with AI off or on (Q1). Hosting and the Supabase plan, staging and production separation, the native shells loading a hosted site (`CAP_SERVER_URL`), backups, the scheduler, alerting, the order of R-1 to R-12. | Reviewing engineers | A decided route; hosting choice; who builds staging |
+| 0:35–0:55 | **Security.** The SEC-01 to SEC-06 decisions: make the repository private now, CAPTCHA, the member second factor, cookie handling. Whether to commission a penetration test and when. Spot-check RLS live with `scripts/verify-database.sql` against a hosted database. | Reviewing engineers | Accept, fix or defer for each Medium; a pen-test decision |
+| 0:55–1:15 | **App Store and Google Play readiness.** Device testing plan (R-10). In-app purchase via RevenueCat at the approved prices. Health data declarations. Review-guideline risks for health, AI and faith content. Apple and Google accounts and signing. | Reviewing engineers | A device-test owner and date; the store checklist owner |
+| 1:15–1:35 | **AI reliability and cost.** What Stage D showed; whether Stage F is worth running now; the older helper (KI-04); the Free allowance (KI-05); the Biblical per-request ceiling (KI-07); the app-wide budget (KI-06). Professional reviewers needed (clinical, crisis, theological). | Founder / reviewing engineers | A recommendation on Stage F; a list of reviewers to approach |
+| 1:35–1:50 | **Maintainability and ownership.** The split below; the `answer.ts` size; migration squashing before the first production migration; the Dependabot policy; code review rules for AI-written changes. | Reviewing engineers | Agreed split and review rules |
 | 1:50–2:00 | **Decisions and next steps.** Read back the decisions, owners and dates. | Founder | A written action list |
 
 ## Who should own what

@@ -1,6 +1,6 @@
 # Executive summary: Narrow Gate Fitness engineering handoff (prepared 10 December 2026 for 12 December)
 
-**For:** Todd and Jon (reviewing engineers), the founder, Joshua and John.
+**For:** the reviewing engineers, the founder, Joshua and John.
 **Code reviewed:** `main` = `d22dd87ee7db3a1426777d4159ca3a2e2d86b93e`. That is the merge commit of pull request 14,
 merged with the founder's approval on 10 December. Its tree is identical to the approved source `2fa01260`, all
 1,137 development commits are preserved, and no branch was deleted or rewritten.

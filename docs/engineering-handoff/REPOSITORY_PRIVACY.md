@@ -21,7 +21,7 @@ app, a GitHub Pages site and Dependabot are active, and the Stage F sealed sets 
 
 | Area | Effect | What to do |
 | --- | --- | --- |
-| Collaborators | Keep their access unchanged | Confirm `desourich-creator` is John; add Todd and Jon as collaborators (write) only if they need to push branches, otherwise share read access another way (e.g. a temporary collaborator invite you remove after the review) |
+| Collaborators | Keep their access unchanged | Confirm `desourich-creator` is John; add the reviewing engineers as collaborators (write) only if they need to push branches, otherwise share read access another way (e.g. a temporary collaborator invite you remove after the review) |
 | Codespaces preview | Keeps working for anyone with access; codespace usage is billed to the person who creates the codespace on either visibility | Nothing, beyond giving reviewers access if they should open the preview |
 | GitHub Actions | Minutes become billed against the account's monthly allowance; Mac runners count at a multiple. The iOS checks run on every push to `main` that touches app code (~34 Mac minutes per run, as measured in November) | Set an Actions budget with "stop usage at limit" before switching (Settings → Billing → Budgets). Re-check current prices on GitHub's billing pages on the day |
 | Branch rules and the `testflight` environment | On GitHub Free these protections are not available for private repositories; GitHub Pro keeps them | Buy GitHub Pro the same day, or accept losing them |
@@ -38,7 +38,7 @@ app, a GitHub Pages site and Dependabot are active, and the Stage F sealed sets 
 1. Decide on GitHub Pro (recommended, so branch rules and the protected `testflight` environment survive).
 2. Settings → Billing → Budgets: set an Actions budget and tick "Stop usage when budget limit is reached".
 3. Decide what happens to the Pages website on `claude/cool-gauss-hhzt4p` (keep on Pro, move, or let it go offline).
-4. Settings → Collaborators: confirm the list; decide how Todd and Jon get access.
+4. Settings → Collaborators: confirm the list; decide how the reviewing engineers get access.
 5. Settings → General → Danger Zone → Change visibility → Make private → type the repository name.
 6. Afterwards, check:
    - Settings → Rules: the ruleset still shows Active, and the `testflight` environment still has its branch rule and secrets.

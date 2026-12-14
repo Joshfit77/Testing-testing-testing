@@ -1,6 +1,6 @@
 # Engineering handoff: Narrow Gate Fitness
 
-Prepared 10 December 2026 for the 12 December consultation with Todd and Jon. It describes `main` at `d22dd87e`.
+Prepared 10 December 2026 for the 12 December consultation with the reviewing engineers. It describes `main` at `d22dd87e`.
 
 **Start with [EXECUTIVE_SUMMARY.md](./EXECUTIVE_SUMMARY.md).** Then read:
 - [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md) and [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) for what blocks each release.
