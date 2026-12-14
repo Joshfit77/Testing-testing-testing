@@ -94,7 +94,7 @@ describe("the Terms of Service draft for counsel", () => {
     expect(section12).toMatch(/part of every account\*\* and cannot be switched off/);
   });
 
-  it("gives Free members the Biblical AI allowance the code gives them, and keeps the older helper Pro", () => {
+  it("gives Free members the Biblical AI allowance the code gives them, and says the older helper is retired", () => {
     const config = read("src/lib/biblical-ai/config.ts");
     const free = config.match(/free: \{ perMinute: \d+, daily: (\d+), monthly: (\d+)/);
     expect(free, "Free Biblical AI limits in config.ts").not.toBeNull();
@@ -102,7 +102,9 @@ describe("the Terms of Service draft for counsel", () => {
       expect(section12).toMatch(/\*\*Biblical AI\*\* \(Section 12\.1\) has its \*\*own question limits\*\*: the Free plan includes a small daily and monthly allowance/);
       expect(section12).not.toMatch(/\*\*AI Bible study helper is a Pro feature\*\*/);
     }
-    expect(read("src/server/services/bible-ai.ts")).toContain('if (!hasFeature(plan, "ai_bible_study")) return { ok: false, code: "not_entitled"');
-    expect(section12).toMatch(/\*\*AI Bible study helper\*\* \("Ask about the Bible", under Faith > Ask\) is a \*\*Pro\*\* feature/);
+    // The older helper no longer answers (its service is gone), and section 12 must not offer it as a feature.
+    expect(existsSync(join(process.cwd(), "src/server/services/bible-ai.ts"))).toBe(false);
+    expect(section12).toMatch(/The older \*\*AI Bible study helper\*\* \("Ask about the Bible", under Faith > Ask\) \*\*has been retired\*\*/);
+    expect(section12).not.toMatch(/AI Bible study helper\*\* \("Ask about the Bible", under Faith > Ask\) is a \*\*Pro\*\* feature/);
   });
 });
