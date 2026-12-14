@@ -2,8 +2,8 @@
 /**
  * The physical-device checklist must stay complete: every numbered test in the iPhone device-testing page has rows in
  * the beginner checklist and the results file, and every row says how to run it, what should happen and which phone
- * and iOS version it needs. Results are recorded by a person on a real phone, so the committed files must not carry
- * any result.
+ * and iOS version it needs. Results are recorded by a person on a real phone, so a result is accepted only with the
+ * tester, date, build, phone model and iOS version, and the pages keep saying "not started" until one exists.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -75,12 +75,24 @@ describe("the device checklist", () => {
     expect(Object.keys(results[0]!)).toEqual(expect.arrayContaining(["device_model", "os_version", "result", "build"]));
   });
 
-  it("claims no results: every result column is still blank", () => {
-    const resultColumns = ["result", "actual", "evidence", "severity", "retest_status", "tester", "date", "build"];
-    const filled = results.flatMap((r) => [...resultColumns, "device_model", "os_version"].filter((c) => r[c]?.trim()).map((c) => `${r.id}:${c}`));
-    expect(filled).toEqual([]);
+  it("records a result only with who ran it, when, on which build and on which phone and iOS version", () => {
+    const required = ["tester", "date", "build", "device_model", "os_version"];
+    const outcome = (r: Record<string, string>) => (r.result ?? "").trim().toLowerCase();
+    for (const r of results) expect(["", "not run", "pass", "fail", "blocked"], r.id).toContain(outcome(r));
+    const bare = results
+      .filter((r) => ["pass", "fail", "blocked"].includes(outcome(r)))
+      .flatMap((r) => required.filter((c) => !r[c]?.trim()).map((c) => `${r.id}: ${c} missing`));
+    expect(bare).toEqual([]);
+  });
+
+  it("does not describe the device pass as started while no result is recorded", () => {
+    // The beginner checklist is a blank template; results go only in the results file.
     const claimed = checklist.flatMap((r) => ["result", "actual_result", "tester", "date", "build"].filter((c) => r[c]?.trim()).map((c) => `${r.id}:${c}`));
     expect(claimed).toEqual([]);
+    if (results.every((r) => !["pass", "fail", "blocked"].includes((r.result ?? "").trim().toLowerCase()))) {
+      expect(iphonePage).toContain("**Status: not started.**");
+      expect(beginnerMd).toContain(`none of the ${ids.size} tests has been run on a real phone yet`);
+    }
   });
 
   it("has a written block for every row in the beginner edition", () => {
