@@ -1,4 +1,4 @@
--- Migration 134: founder-only live AI testing, with its own approved spending caps (docs/phase-5/FOUNDER-LIVE-AI-TESTING.md).
+-- Migration 134: founder-only live AI testing, with its own approved spending caps (docs/phase-5/FOUNDER-LIVE-TESTING.md).
 --
 -- Ships inert. Nothing here can make a request reach the AI provider by itself: the server also needs its own ceiling
 -- (FOUNDER_AI_TEST_MAX_USD, unset = $0.00) and a provider key, and an administrator must record an approval here.
