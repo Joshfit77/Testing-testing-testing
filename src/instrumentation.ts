@@ -5,8 +5,14 @@
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { releaseAbortReasonStacks } = await import("@/lib/abort-reason-stacks");
-  releaseAbortReasonStacks();
+  try {
+    const { releaseAbortReasonStacks } = await import("@/lib/abort-reason-stacks");
+    releaseAbortReasonStacks();
+  } catch (error) {
+    // A frozen AbortController prototype (e.g. --frozen-intrinsics) can't take the wrapper. The server must still start:
+    // it then runs as before this change, with the memory growth under sustained load.
+    console.error(`[instrumentation] abort reason stacks not installed: ${error instanceof Error ? error.name : "unknown error"}`);
+  }
 }
 
 /**

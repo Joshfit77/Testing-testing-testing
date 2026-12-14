@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -79,6 +80,61 @@ describe("abort reasons don't keep the objects their stack frames were called on
     const ref = await abortFromImmediate(controller);
     await collect();
     expect(ref.deref()).toBeUndefined();
+  });
+
+  it("frees the Immediate when abort is called with no reason (the standard AbortError is formatted too), once installed", async () => {
+    restore = releaseAbortReasonStacks();
+    const controller = new AbortController();
+    const ref = await new Promise<WeakRef<object>>((resolve) => {
+      setImmediate(function (this: object) {
+        controller.abort();
+        resolve(new WeakRef(this));
+      });
+    });
+    await collect();
+    expect((controller.signal.reason as DOMException).name).toBe("AbortError");
+    expect(ref.deref()).toBeUndefined();
+  });
+
+  /**
+   * The chain itself: several requests, each with its own async context, abort their render's controller from Immediates
+   * that ran in the same turn of the event loop. Holding one request's context (as a long-lived socket does) must not
+   * keep the others alive.
+   */
+  async function chainOfRenders(): Promise<boolean[]> {
+    const als = new AsyncLocalStorage<{ id: number; payload: number[]; controller: AbortController }>();
+    const refs: WeakRef<object>[] = [];
+    let held: object | undefined;
+    await new Promise<void>((done) => {
+      for (let i = 0; i < 5; i++) {
+        als.run({ id: i, payload: new Array(10_000).fill(i), controller: new AbortController() }, () => {
+          setImmediate(() => {
+            const store = als.getStore();
+            store?.controller.abort(new Error("This render completed successfully."));
+            if (i === 4) done();
+          });
+          const store = als.getStore();
+          if (store) refs.push(new WeakRef(store));
+        });
+      }
+    });
+    held = refs[4]?.deref();
+    await collect();
+    const alive = refs.map((ref) => ref.deref() !== undefined);
+    expect(held).toBeDefined();
+    held = undefined;
+    return alive;
+  }
+
+  it("is the chain that leaked: without the change, holding one request's context keeps the overlapping ones", async () => {
+    const alive = await chainOfRenders();
+    expect(alive[4]).toBe(true);
+    expect(alive.slice(0, 4).some(Boolean)).toBe(true);
+  });
+
+  it("breaks that chain once installed: only the held request's context stays", async () => {
+    restore = releaseAbortReasonStacks();
+    expect(await chainOfRenders()).toEqual([false, false, false, false, true]);
   });
 
   it("keeps the same reason, stack text and listener behaviour", () => {

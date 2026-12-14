@@ -124,8 +124,10 @@ nothing is changed); and on other pages a loader that throws its read error show
 
 ### Server memory under sustained load
 
-Until the change in `src/lib/abort-reason-stacks.ts`, a server under continuous traffic kept every page render it had
-finished and never freed them while requests kept arriving: about 95-110 KB per request with a realistic mix, so a
+Until the change in `src/lib/abort-reason-stacks.ts`, a server under continuous traffic kept most of the page renders
+it had finished and freed them only once requests paused: about 95-110 KB per request with the local load mix (signed-in
+pages, `/api/v1` reads, food search, Bible chapters and server actions; no AI routes or AI-backed actions, whose keys
+were blank, and no signed-out pages), so a
 process capped at a 1 GB heap ran out of memory after about 8 minutes at about 20 requests a second (local
 measurements). The cause was in how Next.js/React and Node interact, not in a cache of ours: React aborts each finished
 render's cache controller with an Error, that Error's unread stack trace kept the `setImmediate` it was raised in, and
@@ -135,12 +137,20 @@ that Immediate kept the overlapping requests' contexts, and so on from one rende
 
 Measured locally after the change (same mix, c=10, 1 GB heap cap): about 0.3-2 KB per request, the live heap level
 at about 200-210 MB for 30 minutes (29,384 requests, no errors) and RSS about 600 MB. Not measured on hosted
-infrastructure.
+infrastructure, and not measured on the AI routes and actions: those use `AbortSignal.timeout`, which never calls
+`AbortController#abort`, so this change does not reach them (see the follow-up below).
 
 Still worth keeping: an old-space cap (`NODE_OPTIONS=--max-old-space-size=` about 50-70% of the container's memory),
 restart on crash, and an alert on RSS. If memory climbs steadily again under steady traffic, check that the
 instrumentation hook still runs (it needs the Node.js runtime) and look for a newer Next.js/React that no longer
 aborts with an Error whose stack is never read.
+
+Follow-up, not yet measured: the AI requests (`src/server/services/provider-deadline.ts`, `src/app/api/ai/chat/route.ts`,
+`src/app/api/biblical-ai/ask/route.ts`, the study-plan action) and the food lookups use `AbortSignal.timeout`. In a
+standalone Node test, each such signal kept the request context that created it until its timer fired (up to 170
+seconds for a study plan), and longer if something in that context pointed back at the signal. Before the AI features
+are opened to members, load-test those routes; if they hold memory, give them the timer-and-AbortController deadline
+that `withReadDeadline` (`src/lib/supabase/internal.ts`) already uses, keeping the time-out error the coach reports.
 
 ## 6. Contacts to keep in one private place
 
