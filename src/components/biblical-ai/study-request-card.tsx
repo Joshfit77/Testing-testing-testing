@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { STUDY_DURATIONS, type StudyDuration } from "@/lib/biblical-ai/config";
 import { STUDY_DEFERRED_LINE, type DeferredStudy } from "@/lib/biblical-ai/study-request";
+import type { FounderTestReadout } from "@/lib/ai/founder-test";
 import { runSafely } from "@/lib/use-safe-transition";
 import { generateStudyAction } from "@/server/actions/biblical-ai";
 
@@ -32,7 +33,8 @@ export function StudyRequestCard(props: {
   canPlan: boolean;
   /** The conversation the request was made in (null for a new one); the created study is recorded in it. */
   conversationId: string | null;
-  onCreated: (study: CreatedStudy, conversationId: string | null) => void;
+  /** `founderTest`: founder live testing only (never sent for a member): the study's label, cost and running totals. */
+  onCreated: (study: CreatedStudy, conversationId: string | null, founderTest?: FounderTestReadout) => void;
   /** The request was set aside for crisis guidance (no study made); it is recorded in the conversation. */
   onDeferred: (deferred: DeferredStudy, conversationId: string | null) => void;
   onAskInstead: () => void;
@@ -63,7 +65,7 @@ export function StudyRequestCard(props: {
           requestId.current = crypto.randomUUID();
           return;
         }
-        props.onCreated({ id: r.studyId, title: r.study.title, days: r.study.durationDays, ...(r.study.safety ? { safety: r.study.safety } : {}) }, r.conversationId ?? null);
+        props.onCreated({ id: r.studyId, title: r.study.title, days: r.study.durationDays, ...(r.study.safety ? { safety: r.study.safety } : {}) }, r.conversationId ?? null, r.founderTest);
       },
       (message) => setError(message),
     );

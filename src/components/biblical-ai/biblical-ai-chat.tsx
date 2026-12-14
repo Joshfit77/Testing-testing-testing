@@ -531,8 +531,13 @@ export function BiblicalAiChat(props: {
             passage={props.passage ?? null}
             canPlan={props.canPlan}
             conversationId={conversationId}
-            onCreated={(study, inConversation) => {
+            onCreated={(study, inConversation, readout) => {
               setMessages((m) => [...m, { id: `${study.id}-q`, role: "user", content: studyOffer.message }, { id: `study-${study.id}`, role: "assistant", content: study.title, study }]);
+              // Founder live testing only: the study is labelled as an answer is, and the totals move.
+              if (readout) {
+                setFounderTests((t) => ({ ...t, [`study-${study.id}`]: readout }));
+                setFounderTotals(readout);
+              }
               setStudyOffer(null);
               setAnnounce("Your study is ready.");
               adoptConversation(inConversation);

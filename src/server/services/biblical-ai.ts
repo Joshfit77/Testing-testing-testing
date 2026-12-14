@@ -987,7 +987,8 @@ export interface PlanInput {
  * that shows only `error` still shows the guidance first.
  */
 export type StudyDeferred = { ok: false; code: "deferred"; deferred: true; crisis: true; guidance: string; error: string };
-export type PlanResult = { ok: true; studyId: string; study: StudyPlan; replayed: boolean } | Failure | StudyDeferred;
+/** `founderTest`: founder live testing only, as on a question: whether the study was live or simulated, its cost and the running totals. */
+export type PlanResult = { ok: true; studyId: string; study: StudyPlan; replayed: boolean; founderTest?: FounderTestReadout } | Failure | StudyDeferred;
 
 /** The result for a study request set aside for crisis guidance (see StudyDeferred). */
 export function studyDeferred(guidance: string): StudyDeferred {
@@ -1112,9 +1113,13 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
   // Set when the small-model check (unless AI_SAFETY_MODEL_CHECK=off) reports risk to the member: the study is set
   // aside, as for an acute crisis the rules find.
   let deferredByCheck = false;
+  // Founder live testing only (the server reads it for the founder's own account): the study's label, cost and totals.
+  let founderTest: FounderTestReadout | undefined;
   try {
     let spent = 0;
-    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal, assistant: "biblical", session: input.session ?? null }, async ({ client, model, founderHoldMicros }) => {
+    const study = await withAiRequest({ supabase: service, userId: input.userId, plan: input.plan, kind: "bible_study", tier: "fast", allowance: allowanceFor(pre.limits), billedSoFar: () => spent, chargeMember: (err) => stoppedByMember(input.signal, err), requestId: input.requestId, signal: input.signal, assistant: "biblical", session: input.session ?? null, onFounderTest: (readout) => {
+      founderTest = readout;
+    } }, async ({ client, model, founderHoldMicros }) => {
       modelUsed = model;
       usageId = await reserveQuestion(input.userId, pre.limits);
       let inputTokens = 0;
@@ -1224,14 +1229,14 @@ async function createStudyPlan(input: PlanInput, held: Held, said: { message: st
       const { data: same } = await service.from("biblical_ai_saved_studies").select("id, content").eq("user_id", input.userId).eq("request_id", input.requestId).maybeSingle();
       if (same) {
         if (usageId !== null) await service.from("bible_ai_usage").update({ status: "failed", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
-        return { ok: true, studyId: same.id as string, study: (same.content as { plan: StudyPlan }).plan, replayed: true };
+        return { ok: true, studyId: same.id as string, study: (same.content as { plan: StudyPlan }).plan, replayed: true, ...(founderTest ? { founderTest } : {}) };
       }
     }
     if (error || !row) throw error ?? new Error("study not saved");
     if (usageId !== null) await service.from("bible_ai_usage").update({ status: "done", model: modelUsed, feature: "study_plan", latency_ms: Date.now() - started }).eq("id", usageId);
     const repaired = planRepairs.get(study) ?? 0;
     if (repaired > 0) logInfo("biblical_ai.study_plan_repaired", { repairs: repaired });
-    return { ok: true, studyId: row.id as string, study, replayed: false };
+    return { ok: true, studyId: row.id as string, study, replayed: false, ...(founderTest ? { founderTest } : {}) };
   } catch (err) {
     // As for questions: a refusal or a stop after the provider was called counts as "cancelled" (it counts towards
     // the daily and monthly limits), so repeated refusals or abandoned requests can't spend without limit.

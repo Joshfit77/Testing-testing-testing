@@ -2,12 +2,15 @@
 
 import { useSafeTransition } from "@/lib/use-safe-transition";
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DeferredStudyCard } from "@/components/biblical-ai/study-request-card";
+import { FounderAnswerChip, FounderTestTotals } from "@/components/ai/founder-test-readout";
+import type { FounderTestReadout } from "@/lib/ai/founder-test";
 import type { DeferredStudy } from "@/lib/biblical-ai/study-request";
 import { generateStudyAction } from "@/server/actions/biblical-ai";
 
@@ -23,6 +26,9 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
   const [guidance, setGuidance] = useState<string | null>(null);
   // A request set aside for crisis guidance (no study made): the guidance is shown first, at the top of the form.
   const [deferred, setDeferred] = useState<DeferredStudy | null>(null);
+  // Founder live testing only (the server sends a readout for the founder's own account): the study is labelled Live,
+  // Test stand-in or Simulated with its cost and the running totals before it is opened. Members go straight to it.
+  const [founderStudy, setFounderStudy] = useState<{ id: string; readout: FounderTestReadout } | null>(null);
   const chosen = topic === "__custom" ? custom.trim() : topic;
   return (
     <form
@@ -33,6 +39,7 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
         requestId.current ??= crypto.randomUUID();
         setGuidance(null);
         setDeferred(null);
+        setFounderStudy(null);
         start(async () => {
           const r = await generateStudyAction({ topic: chosen, days, passage, requestId: requestId.current! });
           if (!r.ok) {
@@ -43,11 +50,27 @@ export function StudyPlanForm({ topics, durations, passage, initialTopic }: { to
             requestId.current = null;
             return;
           }
+          if (r.founderTest) {
+            setFounderStudy({ id: r.studyId, readout: r.founderTest });
+            requestId.current = null;
+            return;
+          }
           router.push(`/faith/biblical-ai/studies/${r.studyId}`);
         });
       }}
     >
       {deferred && <DeferredStudyCard deferred={deferred} />}
+      {founderStudy && (
+        <div className="space-y-2" data-testid="founder-study-ready">
+          <FounderTestTotals readout={founderStudy.readout} />
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            Your study is ready <FounderAnswerChip readout={founderStudy.readout} />
+          </p>
+          <Link href={`/faith/biblical-ai/studies/${founderStudy.id}`} className="inline-flex min-h-11 items-center rounded-full bg-gold-gradient px-4 text-sm font-semibold text-black">
+            Open the study
+          </Link>
+        </div>
+      )}
       {guidance && (
         <p role="alert" className="whitespace-pre-line rounded-xl border border-destructive/50 bg-destructive/10 p-2 text-sm">
           {guidance}
