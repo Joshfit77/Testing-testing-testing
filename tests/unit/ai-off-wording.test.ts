@@ -370,8 +370,11 @@ describe("screens that read the switches", () => {
     expect(helper).toContain("liveAiAllowed(userId).catch(() => false)");
     expect(helper).toContain("biblicalAiFlagOn().catch(() => false)");
     expect(helper).toContain(
-      "return aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag });"
+      "return aiReleaseFrom({ killSwitch, liveOpen, biblicalFlag, founderTest });"
     );
+    // Founder live testing is asked only once the switch is on and nothing else opens AI, and any error means closed.
+    expect(helper).toContain("const founderTest = killSwitch && !liveOpen ? await founderOpen(userId) : false;");
+    expect(helper).toMatch(/return route\.kind === "founder";\s*\} catch \{\s*return false;/);
     // The shell hands the coach release to its client parts (header pill, training review, food sheet); off by default.
     const shell = source("src/components/shell/app-shell.tsx");
     expect(shell).toContain("aiCoach = false,");
