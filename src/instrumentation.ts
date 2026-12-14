@@ -1,4 +1,15 @@
 /**
+ * Runs once when the server starts. On the Node.js runtime, every aborted AbortController formats its reason's stack
+ * straight away, so a finished server render no longer keeps the requests that overlapped it in memory
+ * (src/lib/abort-reason-stacks.ts explains how they were kept).
+ */
+export async function register(): Promise<void> {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { releaseAbortReasonStacks } = await import("@/lib/abort-reason-stacks");
+  releaseAbortReasonStacks();
+}
+
+/**
  * Server-side error monitoring (Next.js instrumentation). Every error thrown while rendering a page, running a server
  * action or handling a route is written to the server log as one redacted line: the route pattern, the kind of route,
  * the error's name, digest and scrubbed message. Never the request body, cookies, headers, query or member data

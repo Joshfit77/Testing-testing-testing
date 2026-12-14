@@ -91,8 +91,9 @@ export function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
  * would be reported as failed and tried again. Auth and Storage requests pass through unchanged (Auth has its own
  * bound, src/lib/supabase/auth-check.ts). Every read now carries a signal, so Next.js no longer de-duplicates these
  * requests within a render (it only does that for requests without one); none of the pages measured relied on that.
- * This is not a fix for the server's memory growth under sustained load: it was measured still growing with this in
- * place, and that remains an open item.
+ * That also stopped those responses' bodies being copied and kept for the rest of the render. The rest of the memory
+ * growth under sustained load came from finished renders keeping later ones alive, fixed in
+ * src/lib/abort-reason-stacks.ts.
  *
  * The timer stops once the body has been read (or at once when there is none), so a finished read isn't held, or
  * aborted, until the deadline passes.
