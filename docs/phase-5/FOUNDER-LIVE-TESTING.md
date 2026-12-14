@@ -32,12 +32,12 @@ header, a query parameter) cannot reach a live answer this way. The public switc
 |---|---|
 | The deployment's ceiling, `FOUNDER_AI_TEST_MAX_USD` | Server setting, $0 (off) unless set to a plain amount from 0 to 25. An approval above it can't be used. |
 | The approved total | Hard cap for the whole approval. Reaching it stops founder testing until a new approval. |
-| The approved daily cap | Hard cap per UTC day. Reaching it stops founder testing until midnight UTC. |
+| The approved daily cap | Hard cap per UTC day (a calendar day, not a rolling 24 hours: up to two days' caps can be spent either side of midnight UTC, still within the total). Reaching it stops founder testing until midnight UTC. |
 | Each request's ceiling | Reserved before the request is sent, in one database step, so two requests at once can't both pass the last cents (`tests/integration/founder-ai-test-db.test.ts` sends 30 at once against a $2.00 approval and exactly 3 pass). A request is built not to spend more than it holds: coach chat and Biblical AI answers stop at their own ceilings, and a Biblical study plan sends a second attempt only with the room its hold has left. |
 | Settlement | After the answer, the reservation is replaced by what the answer actually cost. When that can't be known (a request cut off by a time-out or a cancel, a reply the app couldn't read, a lost connection), the whole reservation counts, because the provider may have billed all of it. If a request ever costs more than its reservation, the full cost is still recorded and the approval stops at once (the admin page shows "Stopped automatically", and the audit log records it); nothing more runs until you approve again. |
 | The standard models | Each request's reservation (its hold) is priced for the app's standard models. If the deployment names another model (`COACH_MODEL_FAST`, `COACH_MODEL_SMART`), founder testing turns itself off, because one request could then cost more than its hold. |
 | The emergency stop | The existing AI emergency stop still stops everything, founder testing included. |
-| **Stop now** | On the admin Live AI page. Ends the approval at once, with a reason, recorded in the admin audit log. |
+| **Stop now** | On the admin Live AI page. Ends the approval at once, with a reason, recorded in the admin audit log. It stops both assistants together; there is no separate stop for one assistant (the AI Coach kill switch and the emergency stop also cover both). |
 
 Each founder answer shows a label, **Live**, **Test stand-in** or **Simulated**, with what it cost, and the running
 totals against the approved total and today's cap. If a live answer fails, crisis guidance is still shown.
