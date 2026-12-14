@@ -31,6 +31,7 @@ function refusal(message: string | undefined): string {
   const m = message ?? "";
   if (m.includes("founder_test_admin_only")) return "Only an administrator signed in with two-step verification can change founder testing.";
   if (m.includes("founder_test_statement")) return "The approval sentence must quote both amounts exactly as dollars (for example $2.00 and $1.00).";
+  if (m.includes("founder_test_amount")) return "Enter each amount in whole cents (for example 2.50).";
   if (m.includes("founder_test_reason")) return "Say why you are stopping it (5 to 500 characters).";
   if (/check constraint|violates/i.test(m)) return `Those amounts or that date are outside the limits. ${BOUNDS}`;
   return "That couldn't be saved. Please try again.";

@@ -121,6 +121,9 @@ describe.skipIf(!available)("founder live AI testing: the database", () => {
     expect((await approve(founder.client, 2, 2, dayFromNow(-1))).error).not.toBeNull();
     expect((await approve(founder.client, 2, 2, dayFromNow(30), "I approve founder live AI testing, whatever it costs")).error?.message).toContain("founder_test_statement");
     expect((await approve(founder.client, 2, 1, dayFromNow(30), approvalStatement(3, 1))).error?.message).toContain("founder_test_statement");
+    // Whole cents only: the sentence quotes cents, so an amount between two cents is refused rather than stored.
+    expect((await approve(founder.client, 2.004, 0.654)).error?.message).toContain("founder_test_amount");
+    expect((await approve(founder.client, 2, 0.655)).error?.message).toContain("founder_test_amount");
     expect(count()).toBe(n);
     const ok = await approve(founder.client, 2, 2);
     expect(ok.error).toBeNull();

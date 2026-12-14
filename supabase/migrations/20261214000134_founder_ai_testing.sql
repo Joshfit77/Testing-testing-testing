@@ -3,11 +3,11 @@
 -- Ships inert. Nothing here can make a request reach the AI provider by itself: the server also needs its own ceiling
 -- (FOUNDER_AI_TEST_MAX_USD, unset = $0.00) and a provider key, and an administrator must record an approval here.
 --
--- 1. founder_ai_test_approvals: the founder's approval of a total cap and a daily cap, with an end date and a sentence
---    that quotes both amounts. Written only by admin_approve_founder_ai_test (is_admin(): role admin and a session
---    verified with an authenticator, aal2). Bounds are checked by the table itself: at most $25.00 in all, $10.00 a day
---    and 90 days, the daily cap no more than the total and at least the largest single hold ($0.65). A new approval
---    supersedes the previous one; admin_revoke_founder_ai_test stops it at once. Rows are kept: an update may only fill
+-- 1. founder_ai_test_approvals: the founder's approval of a total cap and a daily cap in whole cents, with an end date
+--    and a sentence that quotes both amounts. Written only by admin_approve_founder_ai_test (is_admin(): role admin and
+--    a session verified with an authenticator, aal2). Bounds are checked by the table itself: at most $25.00 in all,
+--    $10.00 a day and 90 days, the daily cap no more than the total and at least the largest single hold ($0.65). A new
+--    approval supersedes the previous one; admin_revoke_founder_ai_test stops it at once. Rows are kept: an update may only fill
 --    in revocation or supersession once (or clear a deleted account), and deletes are refused.
 -- 2. founder_ai_test_requests: one row per founder test request, money and routing only (no text). The total cap is
 --    lifetime (every row ever made counts, so a new approval never adds money silently); the daily cap counts the rows
@@ -477,6 +477,10 @@ begin
   end if;
   if p_total_usd is null or p_daily_usd is null or p_expires_on is null then
     raise exception 'founder_test_approval_incomplete' using errcode = '22023';
+  end if;
+  -- Whole cents only: the statement quotes the amounts in cents, so nothing between two cents is approved unquoted.
+  if p_total_usd <> round(p_total_usd, 2) or p_daily_usd <> round(p_daily_usd, 2) then
+    raise exception 'founder_test_amount' using errcode = '22023';
   end if;
   v_total := round(p_total_usd * 1000000);
   v_daily := round(p_daily_usd * 1000000);
