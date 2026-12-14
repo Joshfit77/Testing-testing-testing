@@ -83,10 +83,14 @@ Full procedures: BREACH_RESPONSE_RUNBOOK.md (possible breach), ACCOUNT_RECOVERY_
 
 ### When the database is slow or not answering
 
-What members see: the "you're still signed in, try again" page (`/try-again`, with the way back to the page they
-asked for), the same page as when the sign-in service can't be reached. A server action (saving something) answers
-with its usual "try again" message instead, and nothing is saved. A member who has finished onboarding is never sent
-back to onboarding because their profile couldn't be read; only an account with no profile row goes there.
+What members see: the "you're still signed in, try again" page (`/try-again`, with the way back to the page they asked
+for), the same page as when the sign-in service can't be reached. A server action (saving something) that needs the
+member's profile and can't read it saves nothing; onboarding answers with its own "try again" message, but most other
+actions that read the profile (for the time zone or settings) don't turn this into a friendly message yet (the save
+fails without the usual wording). A member who has finished onboarding is never sent back to onboarding because their
+profile couldn't be read: a profile read with no answer, a 5xx, or a 401/403 (the database not accepting the request,
+for example after a signing-key change) is an outage. Only an account whose profile was read and has no row, or hasn't
+finished, goes there (as does a 400, a query the database refused).
 
 How it works (`src/lib/supabase/internal.ts`, `src/lib/supabase/read-error.ts`, `src/server/auth.ts`):
 
@@ -97,9 +101,13 @@ How it works (`src/lib/supabase/internal.ts`, `src/lib/supabase/read-error.ts`, 
 - **Writes are never cut short** (POST/PATCH/PUT/DELETE, including database functions called with POST). Stopping the
   wait doesn't stop the database: the write could still finish, the member would be told it failed and might repeat
   it. Database functions that only read but are called with POST are therefore not covered either.
-- "Couldn't be read" means no answer, a network error or a 5xx. A 4xx (a query the database refused) keeps its old
-  meaning, so a coding mistake isn't shown to members as an outage.
+- "Couldn't be read" means no answer, a network error or a 5xx (and, for the profile, a 401 or 403). A 4xx (a query
+  the database refused) otherwise keeps its old meaning, so a coding mistake isn't shown to members as an outage.
+- The 8 seconds apply to every server-side read, including the service-role reads of maintenance jobs and exports, and
+  a caller can't give a read longer. Each request of a paged scan has its own 8 seconds. A legitimately slow read at
+  production scale would fail; the limit is `SERVER_READ_DEADLINE_MS` in `src/lib/supabase/internal.ts`.
 - Sign-in (Auth) and file storage requests are not covered by the 8-second limit; Auth has its own outage handling.
+- This is not a fix for the server's memory growth under sustained load (measured still growing with it in place).
 
 In the logs: `scope: "data.unavailable"` (with `where`: page or action, and the first part of the route; never the
 query or the member) at most once every 10 seconds per place, with the number held back since. Many of these at once
@@ -107,8 +115,11 @@ means the database is slow or down: check Supabase → **Reports** and the Supab
 release can't fix a database that isn't answering.
 
 Pages that turn a failed read into the "try again" page today: Home, Nutrition, Progress, Plan, Train, Coach, and any
-page behind the onboarded-member check (the profile read). Some secondary reads on these pages (and the Faith pages)
-still show an empty section instead; see the known limitation in `docs/decisions/DECISIONS.md`.
+page behind the onboarded-member check (the profile read). On Home, Nutrition, Progress, Plan and Train a loader that
+throws its read error for an outage goes there too. Not yet covered: some secondary reads on these pages (and the Faith
+pages) still show an empty section; the member's plan reads as Free while it can't be read (Pro features are hidden,
+nothing is changed); and on other pages a loader that throws its read error shows the error page (a 500) after about
+8 seconds instead of "try again". See the known limitation in `docs/decisions/DECISIONS.md`.
 
 ## 6. Contacts to keep in one private place
 
